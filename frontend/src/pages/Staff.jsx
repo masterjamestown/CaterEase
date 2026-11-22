@@ -14,6 +14,9 @@ export default function Staff() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('all');
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 6;
+
   const load = useCallback(async () => {
     try {
       setBookings(await api('/staff/bookings'));
@@ -28,7 +31,12 @@ export default function Staff() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, activeTab]);
+
   async function update(id, status) {
+    if (!window.confirm(`Are you sure you want to change this booking's status to "${prettyStatus(status)}"?`)) return;
     setBusy(id);
     setError('');
     setMessage('');
@@ -87,6 +95,11 @@ export default function Staff() {
     return matchesTab && matchesSearch;
   });
 
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentItems = filteredBookings.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
+
   return (
     <section className="staff-page-wrapper">
       <div className="staff-header">
@@ -141,7 +154,7 @@ export default function Staff() {
       )}
 
       <div className="staff-grid">
-        {filteredBookings.map(item => (
+        {currentItems.map(item => (
           <article className="staff-booking-card" key={item.booking_id}>
             <div className="staff-card-header">
               <div>
@@ -228,6 +241,18 @@ export default function Staff() {
           </article>
         ))}
       </div>
+
+      {totalPages > 1 && (
+        <div className="pagination">
+          <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+          {[...Array(totalPages)].map((_, i) => (
+            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+              {i + 1}
+            </button>
+          ))}
+          <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
+        </div>
+      )}
     </section>
   );
 }

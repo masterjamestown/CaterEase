@@ -19,12 +19,12 @@ function orderStatuses(rows) {
 }
 
 const STATS = [
-  { key: 'total_bookings', label: 'Total bookings', icon: '✦', accent: 'accent-green', format: 'int', note: 'All booking requests' },
-  { key: 'pending_bookings', label: 'Pending bookings', icon: '◷', accent: 'accent-gold', format: 'int', note: 'Awaiting review' },
-  { key: 'upcoming_events', label: 'Upcoming events', icon: '✧', accent: 'accent-sage', format: 'int', note: 'Scheduled from today' },
-  { key: 'confirmed_booking_value', label: 'Confirmed value', icon: '₱', accent: 'accent-clay', format: 'money', note: 'Confirmed + in prep + completed' },
-  { key: 'active_packages', label: 'Active packages', icon: '◈', accent: 'accent-cream', format: 'int', note: 'Visible to customers' },
-  { key: 'total_customers', label: 'Total customers', icon: '❖', accent: 'accent-lilac', format: 'int', note: 'Registered accounts' }
+  { key: 'total_collected_revenue', label: 'Collected Revenue', icon: '💵', accent: 'accent-green', format: 'money', note: 'Actual paid transactions' },
+  { key: 'confirmed_booking_value', label: 'Potential Revenue', icon: '₱', accent: 'accent-gold', format: 'money', note: 'Confirmed + in prep + completed' },
+  { key: 'total_bookings', label: 'Total bookings', icon: '✦', accent: 'accent-sage', format: 'int', note: 'All booking requests' },
+  { key: 'pending_bookings', label: 'Pending bookings', icon: '◷', accent: 'accent-clay', format: 'int', note: 'Awaiting review' },
+  { key: 'upcoming_events', label: 'Upcoming events', icon: '✧', accent: 'accent-cream', format: 'int', note: 'Scheduled from today' },
+  { key: 'active_packages', label: 'Active packages', icon: '◈', accent: 'accent-lilac', format: 'int', note: 'Visible to customers' },
 ];
 
 export default function AdminOverview() {
@@ -63,15 +63,24 @@ export default function AdminOverview() {
 
   return (
     <section className="ov-page">
-      <div className="ov-head">
+      
+      <div className="print-only-header">
+        <h1>CaterEase Sales & Operations Report</h1>
+        <p>Generated on: {new Date().toLocaleString()}</p>
+      </div>
+
+      <div className="ov-head no-print">
         <div>
           <span className="eyebrow green">ADMINISTRATOR</span>
           <h1>Overview dashboard</h1>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <p>A live snapshot of CaterEase bookings, packages, and customer activity.</p>
-          <button onClick={loadData} className="button small" disabled={loading}>
+          <button onClick={loadData} className="button small outline" disabled={loading}>
             {loading ? 'Refreshing...' : 'Refresh Data'}
+          </button>
+          <button onClick={() => window.print()} className="button small">
+            Export PDF
           </button>
         </div>
       </div>
@@ -112,7 +121,7 @@ export default function AdminOverview() {
                   <div className="ov-status-row" key={row.status}>
                     <span className="ov-status-name">{prettyStatus(row.status)}</span>
                     <div className="ov-status-track">
-                      <div className={`ov-status-fill ${row.status}`} style={{ width: `${width}%` }} />
+                      <div className={`ov-status-fill ${row.status}`} style={{ width: `${width}%`, backgroundColor: '#183e31' }} />
                     </div>
                     <span className="ov-status-count">{total}</span>
                   </div>

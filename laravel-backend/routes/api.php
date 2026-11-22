@@ -36,6 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/admin/packages', [AdminController::class, 'packages']);
         Route::post('/admin/packages', [AdminController::class, 'createPackage']);
+        Route::put('/admin/packages/{id}', [AdminController::class, 'updatePackage']); // <-- NEW ROUTE
         Route::patch('/admin/packages/{id}/visibility', [AdminController::class, 'visibility']);
         Route::get('/admin/overview', [AdminController::class, 'overview']);
         Route::get('/admin/users', [AdminController::class, 'users']);

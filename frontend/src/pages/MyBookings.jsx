@@ -9,6 +9,9 @@ export default function MyBookings() {
   const [params] = useSearchParams();
   const [busy, setBusy] = useState(null);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 4;
+
   const loadBookings = () => {
     setLoading(true);
     api('/bookings/mine')
@@ -47,6 +50,11 @@ export default function MyBookings() {
     }
   }
 
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentItems = bookings.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(bookings.length / itemsPerPage);
+
   return (
     <section className="shell section">
       <div className="my-bookings-header">
@@ -64,7 +72,7 @@ export default function MyBookings() {
       {!loading && !error && !bookings.length && <div className="empty">No bookings yet. <Link to="/">Explore catering packages</Link> to get started.</div>}
       
       <div className="booking-grid">
-        {bookings.map(item => (
+        {currentItems.map(item => (
           <article className="booking-card" key={item.booking_id}>
             <div className="booking-top">
               <div>
@@ -117,6 +125,18 @@ export default function MyBookings() {
           </article>
         ))}
       </div>
+
+      {totalPages > 1 && (
+        <div className="pagination">
+          <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+          {[...Array(totalPages)].map((_, i) => (
+            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+              {i + 1}
+            </button>
+          ))}
+          <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
+        </div>
+      )}
     </section>
   );
 }

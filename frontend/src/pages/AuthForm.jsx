@@ -21,7 +21,15 @@ const SHOWCASE_SLIDES = [
 export default function AuthForm({ mode }) {
   const register = mode === 'register';
   
-  const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' });
+  const [form, setForm] = useState({ 
+    first_name: '', 
+    last_name: '', 
+    middle_initial: '', 
+    suffix: '', 
+    email: '', 
+    password: '', 
+    confirm_password: '' 
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -43,9 +51,21 @@ export default function AuthForm({ mode }) {
     setSaving(true);
     try {
       const endpoint = register ? '/auth/register' : '/auth/login';
-      const payload = register 
-        ? { full_name: form.full_name, email: form.email, password: form.password }
-        : { email: form.email, password: form.password };
+      
+      let payload = { email: form.email, password: form.password };
+      
+      if (register) {
+        const combinedName = [form.first_name, form.middle_initial, form.last_name, form.suffix]
+          .map(s => s.trim())
+          .filter(Boolean)
+          .join(' ');
+          
+        payload = { 
+          full_name: combinedName, 
+          email: form.email, 
+          password: form.password 
+        };
+      }
 
       const data = await api(endpoint, { 
         method: 'POST', 
@@ -89,16 +109,52 @@ export default function AuthForm({ mode }) {
 
           <form onSubmit={handleSubmit} className="auth-form">
             {register && (
-              <div className="auth-input-group">
-                <input
-                  type="text"
-                  required
-                  placeholder="Full Name"
-                  value={form.full_name}
-                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                  className="auth-pill-input"
-                />
-              </div>
+              <>
+                <div className="field-pair">
+                  <div className="auth-input-group">
+                    <input
+                      type="text"
+                      required
+                      placeholder="First Name"
+                      value={form.first_name}
+                      onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                      className="auth-pill-input"
+                    />
+                  </div>
+                  <div className="auth-input-group">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Last Name"
+                      value={form.last_name}
+                      onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                      className="auth-pill-input"
+                    />
+                  </div>
+                </div>
+                <div className="field-pair">
+                  <div className="auth-input-group">
+                    <input
+                      type="text"
+                      placeholder="Middle Initial (Optional)"
+                      maxLength="2"
+                      value={form.middle_initial}
+                      onChange={(e) => setForm({ ...form, middle_initial: e.target.value })}
+                      className="auth-pill-input"
+                    />
+                  </div>
+                  <div className="auth-input-group">
+                    <input
+                      type="text"
+                      placeholder="Suffix (Optional)"
+                      maxLength="10"
+                      value={form.suffix}
+                      onChange={(e) => setForm({ ...form, suffix: e.target.value })}
+                      className="auth-pill-input"
+                    />
+                  </div>
+                </div>
+              </>
             )}
             
             <div className="auth-input-group">

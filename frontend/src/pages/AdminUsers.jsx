@@ -8,6 +8,9 @@ export default function AdminUsers() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(null);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
   const loadUsers = () => {
     setLoading(true);
     api('/admin/users')
@@ -21,6 +24,11 @@ export default function AdminUsers() {
   }, []);
 
   async function changeRole(id, newRole) {
+    if (!window.confirm(`Are you sure you want to change this user's role to ${newRole.toUpperCase()}?`)) {
+      loadUsers(); 
+      return;
+    }
+    
     setBusy(id);
     setError('');
     setMessage('');
@@ -33,6 +41,7 @@ export default function AdminUsers() {
       await loadUsers();
     } catch (err) {
       setError(err.message);
+      loadUsers();
     } finally {
       setBusy(null);
     }
@@ -53,6 +62,11 @@ export default function AdminUsers() {
       setBusy(null);
     }
   }
+
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentItems = users.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(users.length / itemsPerPage);
 
   return (
     <section className="admin-page-wrapper">
@@ -81,7 +95,7 @@ export default function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {users.map(user => (
+              {currentItems.map(user => (
                 <tr key={user.user_id}>
                   <td>
                     <div className="user-cell">
@@ -128,6 +142,18 @@ export default function AdminUsers() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && totalPages > 1 && (
+        <div className="pagination">
+          <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+          {[...Array(totalPages)].map((_, i) => (
+            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+              {i + 1}
+            </button>
+          ))}
+          <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
         </div>
       )}
     </section>

@@ -20,4 +20,9 @@ class Package extends Model
         'minimum_guests',
         'is_active'
     ];
+
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class, 'package_id', 'package_id');
+    }
 }

@@ -819,7 +819,7 @@ button {
   width: 100%;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0px 0px 4px rgba(255, 255, 255, 0.6)) drop-shadow(0px 0px 1px rgba(255, 255, 255, 1));
+  filter: drop-shadow(0px 0px 6px rgba(255, 255, 255, 0.4));
 }
 
 .ce-footer-newsletter {
@@ -1914,4 +1914,102 @@ button {
   background-position: center;
   background-attachment: fixed;
   background-repeat: no-repeat;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 30px;
+  flex-wrap: wrap;
+}
+
+.pagination button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(24, 62, 49, 0.15);
+  background: var(--card-white);
+  color: var(--forest-green);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: var(--bg-cream);
+  border-color: var(--warm-gold);
+}
+
+.pagination button.active {
+  background: var(--forest-green);
+  color: var(--bg-cream);
+  border-color: var(--forest-green);
+}
+
+.pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.print-only-header {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  
+  .al-sidebar, 
+  .al-topbar, 
+  .al-overlay,
+  .no-print {
+    display: none !important;
+  }
+  
+  .al-main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+  
+  .ov-page {
+    padding: 0 !important;
+  }
+
+  .print-only-header {
+    display: block;
+    text-align: center;
+    margin-bottom: 30px;
+    border-bottom: 2px solid #183e31;
+    padding-bottom: 15px;
+  }
+
+  .print-only-header h1 {
+    font-size: 24pt;
+    margin-bottom: 5px;
+    color: #183e31;
+  }
+
+  .print-only-header p {
+    font-size: 10pt;
+    color: #666;
+  }
+
+  .ov-stats {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 15px;
+  }
+
+  .ov-stat, .ov-panel {
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    background: #fff !important;
+    break-inside: avoid;
+  }
+
+  .ov-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
 }

@@ -46,6 +46,8 @@ export default function Book() {
 
   async function submit(event) {
     event.preventDefault();
+    if (!window.confirm('Are you sure you want to submit this booking request?')) return;
+    
     setError('');
     setSaving(true);
     try {

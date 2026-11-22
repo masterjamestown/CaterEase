@@ -12,7 +12,7 @@ class AdminController extends Controller
 {
     public function packages()
     {
-        $packages = Package::orderBy('package_id')->get();
+        $packages = Package::withCount('bookings')->orderBy('package_id')->get();
         return response()->json($packages);
     }
 
@@ -43,6 +43,52 @@ class AdminController extends Controller
         return response()->json(['package_id' => $package->package_id, 'message' => 'Package created.'], 201);
     }
 
+    public function updatePackage(Request $request, $id)
+    {
+        $package = Package::find($id);
+        if (!$package) {
+            return response()->json(['error' => 'Package not found.'], 404);
+        }
+
+        $name = trim($request->input('name', ''));
+        $description = trim($request->input('description', ''));
+        $price = (float) $request->input('price_per_guest');
+        $minGuests = (int) $request->input('minimum_guests');
+
+        if (strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
+            $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
+            return response()->json(['error' => 'Please enter valid package details.'], 400);
+        }
+
+        if (Package::where('name', $name)->where('package_id', '!=', $id)->exists()) {
+            return response()->json(['error' => 'Another package with this name already exists.'], 409);
+        }
+
+        $package->name = $name;
+        $package->description = $description;
+        $package->price_per_guest = number_format($price, 2, '.', '');
+        $package->minimum_guests = $minGuests;
+        $package->save();
+
+        return response()->json(['message' => 'Package updated successfully.']);
+    }
+
+    public function destroyPackage(Request $request, $id)
+    {
+        $package = Package::find($id);
+        if (!$package) {
+            return response()->json(['error' => 'Package not found.'], 404);
+        }
+
+        $hasBookings = Booking::where('package_id', $id)->exists();
+        if ($hasBookings) {
+            return response()->json(['error' => 'Cannot delete this package because it has existing bookings. Hide it instead.'], 400);
+        }
+
+        $package->delete();
+        return response()->json(['message' => 'Package deleted successfully.']);
+    }
+
     public function visibility(Request $request, $id)
     {
         $isActive = $request->input('is_active');
@@ -69,6 +115,7 @@ class AdminController extends Controller
                 COALESCE(SUM(status = 'pending'), 0) AS pending_bookings,
                 COALESCE(SUM(event_date >= CURDATE() AND status IN ('pending', 'confirmed', 'in_preparation')), 0) AS upcoming_events,
                 COALESCE(SUM(CASE WHEN status IN ('confirmed', 'in_preparation', 'completed') THEN quoted_total ELSE 0 END), 0) AS confirmed_booking_value,
+                (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'paid') AS total_collected_revenue,
                 (SELECT COUNT(*) FROM packages WHERE is_active = 1) AS active_packages,
                 (SELECT COUNT(*) FROM users WHERE role = 'customer') AS total_customers
             FROM bookings
