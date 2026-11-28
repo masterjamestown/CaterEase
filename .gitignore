@@ -4,3 +4,5 @@ dist/
 .env.local
 .DS_Store
 *.log
+
+/database/catering_management_backup.sql

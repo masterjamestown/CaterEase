@@ -5,6 +5,15 @@ import { api, peso, prettyStatus } from '../api';
 const statuses = ['pending', 'confirmed', 'in_preparation', 'completed', 'cancelled'];
 const tabs = ['all', ...statuses];
 
+// Must match StaffController::TRANSITIONS on the backend.
+const transitions = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['pending', 'in_preparation', 'cancelled'],
+  in_preparation: ['confirmed', 'completed', 'cancelled'],
+  completed: [],
+  cancelled: []
+};
+
 export default function Staff() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -199,12 +208,18 @@ export default function Staff() {
                 <label>Change status</label>
                 <select
                   value={item.status}
-                  disabled={busy === item.booking_id}
+                  disabled={busy === item.booking_id || !transitions[item.status]?.length}
                   onChange={event => update(item.booking_id, event.target.value)}
                   className="staff-select"
                 >
                   {statuses.map(status => (
-                    <option value={status} key={status}>{prettyStatus(status)}</option>
+                    <option
+                      value={status}
+                      key={status}
+                      disabled={status !== item.status && !transitions[item.status]?.includes(status)}
+                    >
+                      {prettyStatus(status)}
+                    </option>
                   ))}
                 </select>
               </div>

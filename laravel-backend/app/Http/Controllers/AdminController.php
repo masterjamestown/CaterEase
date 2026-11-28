@@ -113,13 +113,13 @@ class AdminController extends Controller
             SELECT
                 COUNT(*) AS total_bookings,
                 COALESCE(SUM(status = 'pending'), 0) AS pending_bookings,
-                COALESCE(SUM(event_date >= CURDATE() AND status IN ('pending', 'confirmed', 'in_preparation')), 0) AS upcoming_events,
+                COALESCE(SUM(event_date >= ? AND status IN ('pending', 'confirmed', 'in_preparation')), 0) AS upcoming_events,
                 COALESCE(SUM(CASE WHEN status IN ('confirmed', 'in_preparation', 'completed') THEN quoted_total ELSE 0 END), 0) AS confirmed_booking_value,
                 (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'paid') AS total_collected_revenue,
                 (SELECT COUNT(*) FROM packages WHERE is_active = 1) AS active_packages,
                 (SELECT COUNT(*) FROM users WHERE role = 'customer') AS total_customers
             FROM bookings
-        ");
+        ", [date('Y-m-d')]); // app timezone "today", not MySQL's CURDATE()
 
         $statusBreakdown = DB::select("
             SELECT status, COUNT(*) AS total
@@ -191,19 +191,37 @@ class AdminController extends Controller
             return response()->json(['error' => 'Invalid role.'], 400);
         }
 
-        $user = User::find($id);
-        if (!$user) {
-            return response()->json(['error' => 'User not found.'], 404);
-        }
-
-        if ($user->user_id === $request->user()->user_id && $role !== 'admin') {
+        if ($id == $request->user()->user_id && $role !== 'admin') {
             return response()->json(['error' => 'You cannot demote yourself.'], 400);
         }
 
-        $user->role = $role;
-        $user->save();
+        return DB::transaction(function () use ($request, $id, $role) {
+            $lockedUsers = User::where('role', 'admin')
+                ->orWhere('user_id', $id)
+                ->lockForUpdate()
+                ->get();
 
-        return response()->json(['message' => 'User role updated successfully.']);
+            $user = $lockedUsers->firstWhere('user_id', (int) $id);
+            if (!$user) {
+                return response()->json(['error' => 'User not found.'], 404);
+            }
+
+            if ($user->role === 'admin' && $role !== 'admin') {
+                if ($user->user_id === $request->user()->user_id) {
+                    return response()->json(['error' => 'You cannot demote yourself.'], 400);
+                }
+
+                $adminCount = $lockedUsers->where('role', 'admin')->count();
+                if ($adminCount <= 1) {
+                    return response()->json(['error' => 'Cannot demote the last remaining administrator.'], 400);
+                }
+            }
+
+            $user->role = $role;
+            $user->save();
+
+            return response()->json(['message' => 'User role updated successfully.']);
+        }, 3);
     }
 
     public function destroyUser(Request $request, $id)

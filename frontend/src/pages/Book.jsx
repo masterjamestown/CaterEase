@@ -32,7 +32,9 @@ export default function Book() {
 
   let isWeekend = false;
   if (form.event_date) {
-    const day = new Date(form.event_date).getDay();
+    // Parse as a local date; "YYYY-MM-DD" alone is parsed as UTC midnight,
+    // which can land on the previous day in timezones west of UTC.
+    const day = new Date(`${form.event_date}T00:00:00`).getDay();
     isWeekend = day === 0 || day === 6;
   }
 

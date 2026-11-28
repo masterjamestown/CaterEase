@@ -33,4 +33,11 @@ class User extends Authenticatable
             'created_at' => 'datetime',
         ];
     }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (User $user) {
+            $user->tokens()->delete();
+        });
+    }
 }

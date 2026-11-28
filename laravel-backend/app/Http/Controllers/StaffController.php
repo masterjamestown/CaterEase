@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Payment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StaffController extends Controller
 {
@@ -39,68 +40,101 @@ class StaffController extends Controller
         return response()->json($bookings->map(fn($b) => $this->formatBooking($b)));
     }
 
+    /**
+     * Allowed staff status changes. One step back is permitted for corrections;
+     * completed and cancelled are final.
+     */
+    private const TRANSITIONS = [
+        'pending'        => ['confirmed', 'cancelled'],
+        'confirmed'      => ['pending', 'in_preparation', 'cancelled'],
+        'in_preparation' => ['confirmed', 'completed', 'cancelled'],
+        'completed'      => [],
+        'cancelled'      => [],
+    ];
+
     public function updateStatus(Request $request, $id)
     {
         $status = $request->input('status');
-        $allowed = ['pending', 'confirmed', 'in_preparation', 'completed', 'cancelled'];
 
-        if (!in_array($status, $allowed)) {
+        if (!is_string($status) || !array_key_exists($status, self::TRANSITIONS)) {
             return response()->json(['error' => 'Invalid booking or status.'], 400);
         }
 
-        $booking = Booking::find($id);
-        if (!$booking) {
-            return response()->json(['error' => 'Booking not found.'], 404);
-        }
+        return DB::transaction(function () use ($id, $status) {
+            $booking = Booking::lockForUpdate()->find($id);
+            if (!$booking) {
+                return response()->json(['error' => 'Booking not found.'], 404);
+            }
 
-        $booking->status = $status;
-        $booking->save();
+            if ($booking->status === $status) {
+                return response()->json(['message' => 'Booking status updated.']);
+            }
 
-        return response()->json(['message' => 'Booking status updated.']);
+            if (!in_array($status, self::TRANSITIONS[$booking->status] ?? [], true)) {
+                return response()->json([
+                    'error' => 'Cannot change a ' . str_replace('_', ' ', $booking->status)
+                        . ' booking to ' . str_replace('_', ' ', $status) . '.',
+                ], 400);
+            }
+
+            $booking->status = $status;
+            $booking->save();
+
+            return response()->json(['message' => 'Booking status updated.']);
+        });
     }
 
     public function pay(Request $request, $id)
     {
-        $booking = Booking::find($id);
-        if (!$booking) {
-            return response()->json(['error' => 'Booking not found.'], 404);
-        }
+        return DB::transaction(function () use ($id) {
+            // Lock the booking row so two simultaneous payments cannot both pass the check.
+            $booking = Booking::lockForUpdate()->find($id);
+            if (!$booking) {
+                return response()->json(['error' => 'Booking not found.'], 404);
+            }
 
-        if ($booking->status === 'cancelled') {
-            return response()->json(['error' => 'Cannot record payment for a cancelled booking.'], 400);
-        }
+            if ($booking->status === 'cancelled') {
+                return response()->json(['error' => 'Cannot record payment for a cancelled booking.'], 400);
+            }
 
-        $existing = Payment::where('booking_id', $id)->where('status', 'paid')->exists();
-        if ($existing) {
-            return response()->json(['error' => 'This booking has already been paid.'], 400);
-        }
+            $existing = Payment::where('booking_id', $id)->where('status', 'paid')->exists();
+            if ($existing) {
+                return response()->json(['error' => 'This booking has already been paid.'], 400);
+            }
 
-        Payment::create([
-            'booking_id' => $id,
-            'amount' => $booking->quoted_total,
-            'payment_method' => 'Cash',
-            'status' => 'paid',
-            'paid_at' => now()
-        ]);
+            Payment::create([
+                'booking_id' => $id,
+                'amount' => $booking->quoted_total,
+                'payment_method' => 'Cash',
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
 
-        return response()->json(['message' => 'Payment recorded successfully.']);
+            return response()->json(['message' => 'Payment recorded successfully.']);
+        });
     }
 
     public function refund(Request $request, $id)
     {
-        $booking = Booking::find($id);
-        if (!$booking) {
-            return response()->json(['error' => 'Booking not found.'], 404);
-        }
+        return DB::transaction(function () use ($id) {
+            $booking = Booking::lockForUpdate()->find($id);
+            if (!$booking) {
+                return response()->json(['error' => 'Booking not found.'], 404);
+            }
 
-        $payment = Payment::where('booking_id', $id)->where('status', 'paid')->first();
-        if (!$payment) {
-            return response()->json(['error' => 'No paid transaction found for this booking.'], 404);
-        }
+            if ($booking->status !== 'cancelled') {
+                return response()->json(['error' => 'Only cancelled bookings can be refunded.'], 400);
+            }
 
-        $payment->status = 'refunded';
-        $payment->save();
+            $payment = Payment::where('booking_id', $id)->where('status', 'paid')->first();
+            if (!$payment) {
+                return response()->json(['error' => 'No paid transaction found for this booking.'], 404);
+            }
 
-        return response()->json(['message' => 'Payment refunded successfully.']);
+            $payment->status = 'refunded';
+            $payment->save();
+
+            return response()->json(['message' => 'Payment refunded successfully.']);
+        });
     }
 }

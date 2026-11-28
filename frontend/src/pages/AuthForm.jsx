@@ -85,11 +85,6 @@ export default function AuthForm({ mode }) {
     }
   }
 
-  const handleDemoFill = (email, password) => {
-    setForm({ ...form, email: email, password: password });
-    setError('');
-  };
-
   return (
     <div className="auth-split-page">
       <div className="auth-left-pane">
@@ -263,23 +258,6 @@ export default function AuthForm({ mode }) {
               <span>{register ? 'Sign up with Facebook' : 'Login with Facebook'}</span>
             </button>
           </div>
-
-          {!register && (
-            <div className="auth-demo-section">
-              <span className="auth-demo-label">Quick demo:</span>
-              <div className="auth-demo-pills">
-                <button type="button" className="auth-demo-pill" onClick={() => handleDemoFill('jamespeteratorejas@gmail.com', 'JAMESTOWN0411')}>
-                  Customer
-                </button>
-                <button type="button" className="auth-demo-pill" onClick={() => handleDemoFill('staff@gmail.com', '#JAMES@0411')}>
-                  Staff
-                </button>
-                <button type="button" className="auth-demo-pill" onClick={() => handleDemoFill('admin@gmail.com', '#JAMES@0411')}>
-                  Admin
-                </button>
-              </div>
-            </div>
-          )}
 
           <p className="auth-footer-text">
             {register ? 'Already have an account?' : 'Did not have any account?'}{' '}

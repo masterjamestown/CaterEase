@@ -24,6 +24,12 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    // Revoke the token on the server too. api() reads the token synchronously
+    // before its first await, so it is captured before we clear it below.
+    // Failures are ignored: the local session is ended either way.
+    if (sessionStorage.getItem('caterease_token')) {
+      api('/auth/logout', { method: 'POST' }).catch(() => {});
+    }
     sessionStorage.removeItem('caterease_token');
     setUser(null);
   }

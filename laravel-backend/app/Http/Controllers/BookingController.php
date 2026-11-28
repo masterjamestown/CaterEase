@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Package;
 use App\Models\Payment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BookingController extends Controller
 {
@@ -81,6 +82,7 @@ class BookingController extends Controller
 
         $existing = Booking::where('customer_id', $userId)
             ->where('event_date', $eventDate)
+            ->where('status', '!=', 'cancelled')
             ->exists();
 
         if ($existing) {
@@ -160,37 +162,42 @@ class BookingController extends Controller
 
     public function payOnline(Request $request, $id)
     {
-        $booking = Booking::find($id);
+        $userId = $request->user()->user_id;
 
-        if (!$booking) {
-            return response()->json(['error' => 'Booking not found.'], 404);
-        }
-        if ($booking->customer_id !== $request->user()->user_id) {
-            return response()->json(['error' => 'You can only pay for your own bookings.'], 403);
-        }
-        if (!in_array($booking->status, ['pending', 'confirmed'])) {
-            return response()->json(['error' => 'This booking cannot be paid online.'], 400);
-        }
+        return DB::transaction(function () use ($id, $userId) {
+            // Lock the booking row so a double click or two tabs cannot pay twice.
+            $booking = Booking::lockForUpdate()->find($id);
 
-        $existingPayment = Payment::where('booking_id', $id)
-            ->where('status', 'paid')
-            ->first();
+            if (!$booking) {
+                return response()->json(['error' => 'Booking not found.'], 404);
+            }
+            if ((int) $booking->customer_id !== (int) $userId) {
+                return response()->json(['error' => 'You can only pay for your own bookings.'], 403);
+            }
+            if (!in_array($booking->status, ['pending', 'confirmed'])) {
+                return response()->json(['error' => 'This booking cannot be paid online.'], 400);
+            }
 
-        if ($existingPayment) {
-            return response()->json(['error' => 'This booking has already been paid.'], 400);
-        }
+            $existingPayment = Payment::where('booking_id', $id)
+                ->where('status', 'paid')
+                ->exists();
 
-        Payment::create([
-            'booking_id'     => $id,
-            'amount'         => $booking->quoted_total,
-            'payment_method' => 'Online',
-            'status'         => 'paid',
-            'paid_at'        => now(),
-        ]);
+            if ($existingPayment) {
+                return response()->json(['error' => 'This booking has already been paid.'], 400);
+            }
 
-        $booking->status = 'confirmed';
-        $booking->save();
+            Payment::create([
+                'booking_id'     => $id,
+                'amount'         => $booking->quoted_total,
+                'payment_method' => 'Online',
+                'status'         => 'paid',
+                'paid_at'        => now(),
+            ]);
 
-        return response()->json(['message' => 'Payment successful. Booking confirmed.']);
+            $booking->status = 'confirmed';
+            $booking->save();
+
+            return response()->json(['message' => 'Payment successful. Booking confirmed.']);
+        });
     }
 }

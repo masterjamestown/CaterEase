@@ -35,9 +35,13 @@ class Booking extends Model
         return $this->belongsTo(User::class, 'customer_id', 'user_id');
     }
 
+    /**
+     * The booking's most recent payment, whatever its status (paid, refunded, ...),
+     * so the UI can show refunds instead of treating them as "unpaid".
+     */
     public function payment()
     {
         return $this->hasOne(Payment::class, 'booking_id', 'booking_id')
-            ->where('status', 'paid');
+            ->latestOfMany('payment_id');
     }
 }

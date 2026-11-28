@@ -12,8 +12,8 @@ Route::get('/health', function () {
 });
 
 Route::get('/packages', [PackageController::class, 'index']);
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
@@ -36,7 +36,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/admin/packages', [AdminController::class, 'packages']);
         Route::post('/admin/packages', [AdminController::class, 'createPackage']);
-        Route::put('/admin/packages/{id}', [AdminController::class, 'updatePackage']); // <-- NEW ROUTE
+        Route::put('/admin/packages/{id}', [AdminController::class, 'updatePackage']);
+        Route::delete('/admin/packages/{id}', [AdminController::class, 'destroyPackage']);
         Route::patch('/admin/packages/{id}/visibility', [AdminController::class, 'visibility']);
         Route::get('/admin/overview', [AdminController::class, 'overview']);
         Route::get('/admin/users', [AdminController::class, 'users']);
