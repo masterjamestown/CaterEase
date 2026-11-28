@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
     $middleware->alias([
         'role' => \App\Http\Middleware\RoleMiddleware::class,
     ]);
+
+    // This is an API-only backend: an unauthenticated API request gets a JSON
+    // 401, never a redirect to a "login" web route (which does not exist).
+    $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

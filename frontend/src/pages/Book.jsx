@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, peso } from '../api';
+import { api, formatDateTime, guestLabel, guestRange, peso } from '../api';
+import { Alert } from '../components/ui';
+import { useConfirm } from '../components/ConfirmDialog';
+import { useScrollIntoView } from '../components/useScrollIntoView';
 
 export default function Book() {
   const [params] = useSearchParams();
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const errorRef = useScrollIntoView(error);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     package_id: params.get('package') || '',
@@ -19,12 +23,28 @@ export default function Book() {
   });
   const navigate = useNavigate();
 
+  const [allowance, setAllowance] = useState(null);
+  const [rules, setRules] = useState(null);
+  const confirm = useConfirm();
+  const [standing, setStanding] = useState(null);
+
+  const loadAllowance = () =>
+    api('/bookings/allowance')
+      .then(d => { setAllowance(d.allowance); setStanding(d.standing); })
+      .catch(() => {});
+
   useEffect(() => {
     api('/packages')
       .then(setPackages)
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
+    loadAllowance();
+    api('/bookings/rules').then(setRules).catch(() => {});
   }, []);
+
+  const restriction = standing?.restriction;
+  const limitReached = allowance && allowance.remaining <= 0;
+  const blocked = Boolean(restriction) || limitReached;
 
   const selected = packages.find(
     p => String(p.package_id) === String(form.package_id)
@@ -48,8 +68,14 @@ export default function Book() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!window.confirm('Are you sure you want to submit this booking request?')) return;
-    
+    if (saving || blocked) return;
+    const ok = await confirm({
+      title: 'Submit this booking request?',
+      message: `${selected?.name || 'Package'} for ${guestLabel(form.guest_count)} on ${form.event_date} at ${form.event_time}. Our team will review it before confirming.`,
+      confirmLabel: 'Submit request',
+    });
+    if (!ok) return;
+
     setError('');
     setSaving(true);
     try {
@@ -57,7 +83,7 @@ export default function Book() {
       navigate('/my-bookings?created=1');
     } catch (err) {
       setError(err.message);
-    } finally {
+      loadAllowance();
       setSaving(false);
     }
   }
@@ -76,6 +102,37 @@ export default function Book() {
         </p>
       </div>
 
+      {allowance && (
+        <div className={`allowance-card ${limitReached ? 'is-empty' : ''}`} role="status">
+          <div className="allowance-meter" aria-hidden="true">
+            {Array.from({ length: allowance.limit }).map((_, i) => (
+              <span key={i} className={i < allowance.used ? 'is-used' : ''} />
+            ))}
+          </div>
+          <div>
+            <strong>
+              {limitReached
+                ? 'Daily booking limit reached'
+                : `${allowance.remaining} of ${allowance.limit} bookings left today`}
+            </strong>
+            <small>
+              Resets at midnight Philippine time ({formatDateTime(allowance.resets_at)}). Cancelled bookings still count toward today's limit.
+            </small>
+          </div>
+        </div>
+      )}
+
+      {restriction && (
+        <Alert type="warning">
+          {restriction.action === 'suspension'
+            ? 'Your account is suspended.'
+            : restriction.expires_at
+              ? `Your account is restricted from new bookings until ${formatDateTime(restriction.expires_at)}.`
+              : 'Your account is restricted from new bookings until an administrator reviews it.'}{' '}
+          <Link to="/account" className="ui-link">See details or appeal →</Link>
+        </Alert>
+      )}
+
       <div className="form-card book-card" style={{ marginTop: '30px' }}>
         {loading ? (
           <div className="empty">Loading packages...</div>
@@ -83,6 +140,7 @@ export default function Book() {
           <form className="form-stack" onSubmit={submit}>
             {error && (
               <div
+                ref={errorRef}
                 className="auth-status-banner"
                 style={{
                   borderLeftColor: '#914c49',
@@ -120,7 +178,8 @@ export default function Book() {
                 <input
                   required
                   type="date"
-                  min={new Date().toLocaleDateString('en-CA')}
+                  min={rules?.earliest_date || new Date().toLocaleDateString('en-CA')}
+                  max={rules?.latest_date}
                   value={form.event_date}
                   onChange={e => setForm({ ...form, event_date: e.target.value })}
                 />
@@ -130,6 +189,8 @@ export default function Book() {
                 <input
                   required
                   type="time"
+                  min={rules?.earliest_time}
+                  max={rules?.latest_time}
                   value={form.event_time}
                   onChange={e => setForm({ ...form, event_time: e.target.value })}
                 />
@@ -142,12 +203,12 @@ export default function Book() {
                 required
                 type="number"
                 min={selected?.minimum_guests || 1}
-                max={100000}
+                max={selected?.maximum_guests || rules?.max_guests || 2000}
                 value={form.guest_count}
                 onChange={e => setForm({ ...form, guest_count: e.target.value })}
                 placeholder={
                   selected
-                    ? `At least ${selected.minimum_guests} guests`
+                    ? guestRange(selected.minimum_guests, selected.maximum_guests || rules?.max_guests || 2000)
                     : 'Select a package first'
                 }
               />
@@ -175,6 +236,8 @@ export default function Book() {
                 value={form.contact_number}
                 onChange={e => setForm({ ...form, contact_number: e.target.value })}
                 placeholder="e.g. 09171234567"
+                pattern="^(\+?63|0)[ \-]?9[0-9 \-]{9,13}$"
+                title="Philippine mobile number, for example 09171234567"
               />
             </label>
 
@@ -213,13 +276,19 @@ export default function Book() {
             <button
               className="ce-btn ce-btn-gold ce-btn-full"
               type="submit"
-              disabled={saving || !packages.length}
+              disabled={saving || !packages.length || blocked}
             >
-              {saving ? 'Submitting...' : 'Submit booking request ↗'}
+              {saving ? 'Submitting...' : blocked ? 'Booking unavailable right now' : 'Submit booking request ↗'}
             </button>
 
             <p className="fine-print">
               Submitting a request does not confirm the date or process any payment.
+              {rules && (
+                <>
+                  {' '}Bookings need at least {rules.lead_days} days' notice and events start between {rules.earliest_time} and {rules.latest_time}.
+                  {' '}Pending, unpaid requests can be edited until the day before the event (date changes need {rules.lead_days} days' notice) and cancelled any time up to the event day. Confirmed bookings can be cancelled online up to {rules.cancellation_cutoff_days} days before the event.
+                </>
+              )}
             </p>
           </form>
         )}

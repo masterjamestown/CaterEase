@@ -1,7 +1,20 @@
-import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import { Modal } from '../components/ui';
+
+// Follow ?next= only when it resolves to this site. A plain prefix check is not
+// enough: browsers read "//host" and "/\host" as a different site.
+function sameSitePath(next) {
+  if (!next || !next.startsWith('/')) return null;
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+  } catch {
+    return null;
+  }
+}
 
 const SHOWCASE_SLIDES = [
   {
@@ -20,32 +33,53 @@ const SHOWCASE_SLIDES = [
 
 export default function AuthForm({ mode }) {
   const register = mode === 'register';
-  
-  const [form, setForm] = useState({ 
-    first_name: '', 
-    last_name: '', 
-    middle_initial: '', 
-    suffix: '', 
-    email: '', 
-    password: '', 
-    confirm_password: '' 
+  const location = useLocation();
+  const registeredState = !register && location.state?.registered ? location.state : null;
+  const expired = !register && Boolean(location.state?.expired);
+  const [showForgot, setShowForgot] = useState(false);
+
+  const [form, setForm] = useState({
+    first_name: '',
+    last_name: '',
+    middle_initial: '',
+    suffix: '',
+    email: registeredState?.email || '',
+    password: '',
+    confirm_password: ''
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [error, setError] = useState('');
+  const [errorKey, setErrorKey] = useState(0);
+  const [success, setSuccess] = useState(registeredState ? 'Your account was created. Log in with your new email and password.' : '');
   const [saving, setSaving] = useState(false);
-  
+  const redirectTimer = useRef(null);
+
   const { login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
 
+  useEffect(() => () => clearTimeout(redirectTimer.current), []);
+
+  useEffect(() => {
+    setError('');
+    if (!registeredState) setSuccess('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
+  function fail(message) {
+    setError(message);
+    setErrorKey(k => k + 1);
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    if (register) setSuccess('');
 
     if (register && form.password !== form.confirm_password) {
-      return setError('Passwords do not match.');
+      return fail('Passwords do not match.');
     }
 
     setSaving(true);
@@ -67,19 +101,30 @@ export default function AuthForm({ mode }) {
         };
       }
 
-      const data = await api(endpoint, { 
-        method: 'POST', 
-        body: JSON.stringify(payload) 
+      const data = await api(endpoint, {
+        method: 'POST',
+        body: JSON.stringify(payload)
       });
-      
+
+      if (register) {
+        // The account exists but the customer is not signed in; send them to log in.
+        const email = form.email;
+        setSuccess(data.message || 'Account created successfully. Redirecting you to the login page…');
+        setForm(f => ({ ...f, password: '', confirm_password: '' }));
+        redirectTimer.current = setTimeout(() => {
+          navigate('/login', { replace: true, state: { registered: true, email } });
+        }, 1600);
+        return;
+      }
+
       login(data);
       const next = params.get('next');
-      const safeNext = next?.startsWith('/') && !next.startsWith('//') ? next : null;
-      
-      navigate(safeNext || (data.user.role === 'customer' ? '/' : '/staff'), { replace: true });
-      
+      const safeNext = sameSitePath(next);
+
+      navigate(safeNext || (data.user.role === 'customer' ? '/' : data.user.role === 'admin' ? '/admin/overview' : '/staff/overview'), { replace: true });
+
     } catch (err) {
-      setError(err.message);
+      fail(err.message);
     } finally {
       setSaving(false);
     }
@@ -96,8 +141,20 @@ export default function AuthForm({ mode }) {
             </p>
           </div>
 
+          {expired && !error && !success && (
+            <div className="auth-status-banner auth-status-warning ui-pop" role="status">
+              Your session has ended. Please log in again to continue where you left off.
+            </div>
+          )}
+
+          {success && (
+            <div className="auth-status-banner auth-status-success ui-pop" role="status">
+              {success}
+            </div>
+          )}
+
           {error && (
-            <div className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49' }} role="alert">
+            <div key={errorKey} className="auth-status-banner auth-status-error ui-shake" role="alert">
               {error}
             </div>
           )}
@@ -225,14 +282,14 @@ export default function AuthForm({ mode }) {
 
             {!register && (
               <div className="auth-forgot-row">
-                <a href="#forgot" className="auth-forgot-link" onClick={(e) => e.preventDefault()}>
+                <a href="#forgot" className="auth-forgot-link" onClick={(e) => { e.preventDefault(); setShowForgot(true); }}>
                   Forgot Password?
                 </a>
               </div>
             )}
 
-            <button type="submit" className="auth-login-btn" disabled={saving}>
-              {saving ? 'Please wait...' : register ? 'Sign Up' : 'Login'}
+            <button type="submit" className="auth-login-btn" disabled={saving || (register && Boolean(success))}>
+              {saving ? 'Please wait...' : register && success ? 'Redirecting…' : register ? 'Sign Up' : 'Login'}
             </button>
           </form>
 
@@ -291,6 +348,23 @@ export default function AuthForm({ mode }) {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={showForgot}
+        title="Forgot your password?"
+        onClose={() => setShowForgot(false)}
+        footer={<button type="button" className="ce-btn ce-btn-gold" onClick={() => setShowForgot(false)}>Got it</button>}
+      >
+        <div className="forgot-steps">
+          <p>For your security, passwords are reset by a CaterEase administrator.</p>
+          <ol>
+            <li>Contact the CaterEase administrator or front desk and give them the email address you registered with.</li>
+            <li>They will give you a <strong>temporary password</strong> privately.</li>
+            <li>Log in with it, then open <strong>Account</strong> and change it to a new password of your own.</li>
+          </ol>
+          <p className="ui-muted">Resetting signs out any session still using your old password.</p>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -1,13 +1,29 @@
 # CaterEase — Catering Management System
 
-A **React + Laravel (PHP) + MySQL** full-stack application for an Information Management project. It features a modern, responsive Single Page Application (SPA) frontend and a secure REST API backend.
+A **React + Laravel (PHP) + MySQL** full-stack application for an Information Management project: a single-page React frontend talking to a Laravel REST API. It uses no external services (no email, payment gateway or social login APIs); notifications are stored in the database and shown in the app.
 
 ## What you can do
 
-- **Customer:** Register, log in, browse active catering packages, submit an event booking, view booking statuses, and cancel pending requests.
-- **Staff:** Access the Operations Center, view customer bookings, update event statuses, and record cash payments.
-- **Admin:** Access a real-time dashboard (analytics, recent bookings, upcoming events), manage packages, and create/hide offerings.
-- **Database:** `users`, `admins`, `staff`, `packages`, `bookings`, and `payments` tables.
+- **Customer:** register and log in; browse packages (featured, top picks, most popular); book an event; edit a pending, unpaid booking; cancel within the policy; pay online (simulated, no real money moves); send feedback, ratings, complaints and booking problems; see notifications; manage the account name and password; view warnings and appeal them.
+- **Staff:** review bookings, move them through their statuses, record cash payments and refunds, see the customer's contact number, work on reports assigned to them, and view booking analytics (without financial figures).
+- **Admin:** everything staff can do, plus manage packages (prices, minimum and maximum guests, visibility, featured), manage user roles, reset a user's password with a temporary one, review feedback and reports, handle account violations and appeals, and view full analytics including revenue.
+
+## Booking rules
+
+These defaults live in `laravel-backend/config/caterease.php` and can be changed in `.env` (see `.env.example`). All days are Philippine time (Asia/Manila).
+
+| Rule | Default |
+|---|---|
+| Notice needed for a new booking or a date change | 3 days |
+| How far ahead bookings can be made | 365 days |
+| Event start time | 06:00 to 22:00 |
+| Guests per booking | up to 2,000 (a package may set a lower maximum) |
+| New bookings per customer per day | 3 (cancelled bookings still count) |
+| Pending bookings per customer at a time | 3 |
+| Bookings per customer per event date | 1 |
+| Editing a pending, unpaid booking | until the day before the event |
+| Cancelling a confirmed booking online | up to 3 days before the event |
+| Weekend surcharge | 15% |
 
 ## What to install
 
@@ -18,12 +34,95 @@ A **React + Laravel (PHP) + MySQL** full-stack application for an Information Ma
 5. **MySQL Workbench**
 6. **VS Code** and a web browser
 
-## Step 1: Set up the Database
+## Step 1: Create the database
 
 1. Open MySQL Workbench and connect to your **MySQL Server** instance.
-2. Select **File → Open SQL Script…**, open `database/schema.sql`, and run it with the lightning ⚡ button.
-3. Open `database/seed.sql` and run it to add sample packages.
-4. Verify the tables:
+2. Select **File → Open SQL Script…**, open `database/schema.sql`, and run it with the lightning ⚡ button. This creates the `catering_management` database and its base tables.
+
+## Step 2: Set up the backend (Laravel)
+
+Open a terminal in the `laravel-backend` folder:
+
+```powershell
+composer install
+```
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and set `DB_PASSWORD` to your MySQL password (and `DB_USERNAME` if it is not `root`). Then:
+
+```powershell
+php artisan key:generate
+```
+```powershell
+php artisan migrate
+```
+
+**Do not skip `php artisan migrate`.** It adds everything `schema.sql` does not have: login tokens, booking contact numbers, featured packages and package guest limits, notifications, account violations, and feedback and reports. Migrations only add tables and columns; they never delete your data.
+
+Optionally, run `database/seed.sql` in MySQL Workbench to add sample packages.
+
+Start the API (keep this terminal open):
+
+```powershell
+php artisan serve
+```
+
+The API runs at `http://127.0.0.1:8000`.
+
+## Step 3: Set up the frontend (React)
+
+Open a second terminal in the `frontend` folder:
+
+```powershell
+npm install
+```
+```powershell
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. The frontend forwards `/api` requests to the Laravel server from Step 2, so both must be running.
+
+## Step 4: Create the first administrator
+
+New accounts are always customers. Register one at `/register`, then make it an administrator in MySQL Workbench (use your own email):
+
 ```sql
 USE catering_management;
-SHOW TABLES;
+UPDATE users SET role = 'admin' WHERE email = 'you@example.com';
+```
+
+Log in again. From **User Accounts**, the admin can now promote other accounts to staff or admin.
+
+## Running the automated tests
+
+From the `laravel-backend` folder:
+
+```powershell
+php artisan test
+```
+
+The tests use a temporary in-memory SQLite database and never touch MySQL. If you ever ran `php artisan config:cache`, run `php artisan config:clear` first: the tests refuse to start while a cached configuration points them at a real database.
+
+## Database tables
+
+| Table | Purpose |
+|---|---|
+| `users` | Customers, staff and admins (the `role` column) |
+| `packages` | Catering packages, prices, guest limits, visibility and featured flag |
+| `bookings` | Event bookings and their status |
+| `payments` | Online and cash payments, and refunds |
+| `notifications` | In-app notifications |
+| `account_violations` | Warnings, restrictions, suspensions and appeals |
+| `feedback_reports`, `feedback_report_actions` | Feedback, complaints, booking problems, and their history |
+| `personal_access_tokens` | Login sessions (Laravel Sanctum) |
+
+Laravel also creates its own `migrations`, `sessions`, `cache` and `jobs` tables. The `admins` and `staff` tables from `schema.sql` are legacy and not used by the application; roles are stored in `users.role`.
+
+## Project structure
+
+- `frontend/` — React (Vite) single-page app
+- `laravel-backend/` — Laravel REST API (`routes/api.php`, `app/Http/Controllers`, `app/Services`)
+- `laravel-backend/database/migrations/` — the source of truth for the database structure
+- `database/` — `schema.sql` (base tables), `seed.sql` (sample packages), `ERD.md`

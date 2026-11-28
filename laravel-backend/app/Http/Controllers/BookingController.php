@@ -5,8 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Package;
 use App\Models\Payment;
+use App\Models\User;
+use App\Services\AccountStanding;
+use App\Services\BookingAllowance;
+use App\Services\BookingNotifier;
+use App\Services\BookingRules;
+use App\Support\Input;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 
 class BookingController extends Controller
 {
@@ -35,97 +43,210 @@ class BookingController extends Controller
 
     public function store(Request $request)
     {
-        $packageId     = (int) $request->input('package_id');
-        $guestCount    = (int) $request->input('guest_count');
-        $eventDate     = trim($request->input('event_date', ''));
-        $eventTime     = trim($request->input('event_time', ''));
-        $venue         = trim($request->input('venue', ''));
-        $contactNumber = trim($request->input('contact_number', ''));
-        $requests      = trim($request->input('special_requests', ''));
+        $packageId = Input::positiveInt($request->input('package_id'));
+        $checked = BookingRules::validateDetails($request->all());
 
-        if (
-            !$packageId
-            || $guestCount < 1
-            || $guestCount > 100000
-            || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $eventDate)
-            || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $eventTime)
-            || strlen($venue) < 3
-            || strlen($venue) > 255
-            || strlen($contactNumber) < 7
-            || strlen($contactNumber) > 20
-            || strlen($requests) > 1000
-        ) {
+        if (!$packageId) {
             return response()->json(['error' => 'Please provide valid event details.'], 400);
         }
-
-        $today = date('Y-m-d');
-        if ($eventDate < $today) {
-            return response()->json(['error' => 'The event date cannot be in the past.'], 400);
+        if (isset($checked['error'])) {
+            return response()->json(['error' => $checked['error']], 400);
         }
 
-        $package = Package::where('package_id', $packageId)
-            ->where('is_active', 1)
-            ->first();
-
-        if (!$package) {
-            return response()->json(['error' => 'This package is not available.'], 404);
-        }
-
-        if ($guestCount < $package->minimum_guests) {
-            return response()->json(
-                ['error' => 'This package needs at least ' . $package->minimum_guests . ' guests.'],
-                400
-            );
-        }
-
+        $details = $checked['data'];
         $userId = $request->user()->user_id;
 
-        $existing = Booking::where('customer_id', $userId)
-            ->where('event_date', $eventDate)
-            ->where('status', '!=', 'cancelled')
-            ->exists();
+        $result = DB::transaction(function () use ($userId, $packageId, $details) {
+            // Serialize booking creation per customer so simultaneous requests
+            // cannot both pass the duplicate, pending and daily-limit checks.
+            User::whereKey($userId)->lockForUpdate()->first();
 
-        if ($existing) {
-            return response()->json(
-                ['error' => 'You already have a booking request on this date.'],
-                400
-            );
+            $restriction = AccountStanding::activeRestriction($userId);
+            if ($restriction) {
+                return ['response' => response()->json([
+                    'error' => AccountStanding::blockingMessage($restriction),
+                    'restriction' => AccountStanding::restrictionDetails($restriction),
+                ], 403)];
+            }
+
+            $package = Package::where('package_id', $packageId)
+                ->where('is_active', 1)
+                ->first();
+
+            if (!$package) {
+                return ['response' => response()->json(['error' => 'This package is not available.'], 404)];
+            }
+
+            if ($guestError = BookingRules::packageGuestError($package, $details['guest_count'])) {
+                return ['response' => response()->json(['error' => $guestError], 400)];
+            }
+
+            $existing = Booking::where('customer_id', $userId)
+                ->where('event_date', $details['event_date'])
+                ->where('status', '!=', 'cancelled')
+                ->exists();
+
+            if ($existing) {
+                return ['detect' => 'duplicate', 'response' => response()->json(
+                    ['error' => 'You already have a booking request on this date.'],
+                    400
+                )];
+            }
+
+            $pendingCount = Booking::where('customer_id', $userId)
+                ->where('status', 'pending')
+                ->count();
+
+            if ($pendingCount >= 3) {
+                return ['response' => response()->json(
+                    ['error' => 'You have 3 pending bookings. Please wait for staff to review them before booking again.'],
+                    400
+                )];
+            }
+
+            $allowance = BookingAllowance::forCustomer($userId);
+            if ($allowance['remaining'] <= 0) {
+                return ['detect' => 'limit', 'response' => response()->json([
+                    'error' => 'You have reached the limit of ' . BookingAllowance::DAILY_LIMIT
+                        . ' bookings per day. You can book again after midnight (Philippine time).',
+                    'allowance' => $allowance,
+                ], 429)];
+            }
+
+            $booking = Booking::create($details + [
+                'customer_id' => $userId,
+                'package_id' => $packageId,
+                'quoted_total' => BookingRules::quote($package, $details['guest_count'], $details['event_date']),
+                'status' => 'pending',
+            ]);
+
+            return ['response' => response()->json([
+                'booking_id' => $booking->booking_id,
+                'status' => 'pending',
+                'allowance' => BookingAllowance::forCustomer($userId),
+            ], 201)];
+        });
+
+        if (isset($result['detect'])) {
+            $this->detectAbuse($userId, $result['detect']);
         }
 
-        $pendingCount = Booking::where('customer_id', $userId)
-            ->where('status', 'pending')
-            ->count();
+        return $result['response'];
+    }
 
-        if ($pendingCount >= 3) {
-            return response()->json(
-                ['error' => 'You have 3 pending bookings. Please wait for staff to review them before booking again.'],
-                400
-            );
-        }
+    /**
+     * Customers may change a booking while it is still pending and unpaid, up to
+     * the day before the event. Edits are re-validated with the same rules as a
+     * new booking, except that keeping the current date skips the notice period
+     * and the daily allowance is not used (no new booking is created). The quote
+     * is recalculated.
+     */
+    public function update(Request $request, $id)
+    {
+        $input = $request->all();
+        $userId = $request->user()->user_id;
 
-        $baseTotal  = $package->price_per_guest * $guestCount;
-        $dayOfWeek  = date('w', strtotime($eventDate));
-        $isWeekend  = ($dayOfWeek == 0 || $dayOfWeek == 6);
-        $surcharge  = $isWeekend ? $baseTotal * 0.15 : 0;
-        $quotedTotal = number_format($baseTotal + $surcharge, 2, '.', '');
+        return DB::transaction(function () use ($id, $userId, $input) {
+            User::whereKey($userId)->lockForUpdate()->first();
+            $booking = Booking::lockForUpdate()->find($id);
 
-        $booking = Booking::create([
-            'customer_id'      => $userId,
-            'package_id'       => $packageId,
-            'event_date'       => $eventDate,
-            'event_time'       => $eventTime . ':00',
-            'guest_count'      => $guestCount,
-            'venue'            => $venue,
-            'contact_number'   => $contactNumber,
-            'special_requests' => $requests ?: null,
-            'quoted_total'     => $quotedTotal,
-            'status'           => 'pending',
+            if (!$booking || (int) $booking->customer_id !== (int) $userId) {
+                return response()->json(['error' => 'Booking not found.'], 404);
+            }
+            if ($booking->status !== 'pending') {
+                return response()->json(['error' => 'Only pending bookings can be changed. For confirmed bookings, please submit a booking problem report.'], 400);
+            }
+            if (Payment::where('booking_id', $booking->booking_id)->where('status', 'paid')->exists()) {
+                return response()->json(['error' => 'Paid bookings cannot be changed online. Please submit a booking problem report.'], 400);
+            }
+
+            $restriction = AccountStanding::activeRestriction($userId);
+            if ($restriction) {
+                return response()->json(['error' => AccountStanding::blockingMessage($restriction)], 403);
+            }
+
+            $currentDate = substr((string) $booking->event_date, 0, 10);
+            $checked = BookingRules::validateDetails($input, $currentDate);
+            if (isset($checked['error'])) {
+                return response()->json(['error' => $checked['error']], 400);
+            }
+            $details = $checked['data'];
+
+            $package = Package::find($booking->package_id);
+            if (!$package || !$package->is_active) {
+                return response()->json(['error' => 'This package is no longer available. Please cancel and choose another package.'], 400);
+            }
+            if ($guestError = BookingRules::packageGuestError($package, $details['guest_count'])) {
+                return response()->json(['error' => $guestError], 400);
+            }
+
+            if ($details['event_date'] !== $currentDate) {
+                $clash = Booking::where('customer_id', $userId)
+                    ->where('event_date', $details['event_date'])
+                    ->where('status', '!=', 'cancelled')
+                    ->where('booking_id', '!=', $booking->booking_id)
+                    ->exists();
+                if ($clash) {
+                    return response()->json(['error' => 'You already have a booking request on this date.'], 400);
+                }
+            }
+
+            $booking->fill($details + [
+                'quoted_total' => BookingRules::quote($package, $details['guest_count'], $details['event_date']),
+            ])->save();
+
+            return response()->json([
+                'message' => 'Booking updated.',
+                'booking' => $this->formatBooking($booking->fresh(['package', 'customer', 'payment'])),
+            ]);
+        });
+    }
+
+    public function rules()
+    {
+        return response()->json(BookingRules::publicRules());
+    }
+
+    public function allowance(Request $request)
+    {
+        $userId = $request->user()->user_id;
+
+        return response()->json([
+            'allowance' => BookingAllowance::forCustomer($userId),
+            'standing' => AccountStanding::summary($userId),
         ]);
+    }
 
-        return response()->json(
-            ['booking_id' => $booking->booking_id, 'status' => 'pending'],
-            201
-        );
+    /**
+     * Counts rejected attempts that suggest abuse. Crossing a threshold records
+     * a suspected Level 1 notice only; ordinary one-off failures are ignored.
+     */
+    private function detectAbuse(int $userId, string $kind): void
+    {
+        $config = config('caterease.detection');
+
+        if ($kind === 'limit') {
+            $key = "booking-limit-blocked:{$userId}:" . now()->format('Y-m-d');
+            $attempts = RateLimiter::hit($key, 86400);
+            if ($attempts >= $config['blocked_limit_attempts_per_day']) {
+                AccountStanding::recordAutomated(
+                    $userId,
+                    'excessive_attempts',
+                    "Made {$attempts} booking attempts today after reaching the daily limit of " . BookingAllowance::DAILY_LIMIT . ' bookings.'
+                );
+            }
+            return;
+        }
+
+        $window = $config['duplicate_window_minutes'];
+        $attempts = RateLimiter::hit("booking-duplicate:{$userId}", $window * 60);
+        if ($attempts >= $config['duplicate_attempts']) {
+            AccountStanding::recordAutomated(
+                $userId,
+                'duplicate_submission',
+                "Submitted {$attempts} booking requests for dates already booked within {$window} minutes."
+            );
+        }
     }
 
     public function mine(Request $request)
@@ -140,24 +261,53 @@ class BookingController extends Controller
         return response()->json($bookings->map(fn ($b) => $this->formatBooking($b)));
     }
 
+    /**
+     * Pending bookings can be cancelled any time before the event. Confirmed
+     * bookings only up to the cancellation cutoff; after that the customer
+     * must contact staff. Paid bookings are flagged to staff for a refund.
+     */
     public function cancel(Request $request, $id)
     {
-        $booking = Booking::find($id);
+        $userId = $request->user()->user_id;
 
-        if (!$booking) {
-            return response()->json(['error' => 'Booking not found.'], 404);
-        }
-        if ($booking->customer_id !== $request->user()->user_id) {
-            return response()->json(['error' => 'You can only cancel your own bookings.'], 403);
-        }
-        if (!in_array($booking->status, ['pending', 'confirmed'])) {
-            return response()->json(['error' => 'This booking can no longer be cancelled.'], 400);
+        $result = DB::transaction(function () use ($id, $userId) {
+            $booking = Booking::lockForUpdate()->find($id);
+
+            // Another customer's booking is reported exactly like a missing one,
+            // so booking IDs cannot be probed.
+            if (!$booking || (int) $booking->customer_id !== (int) $userId) {
+                return ['response' => response()->json(['error' => 'Booking not found.'], 404)];
+            }
+            if (!in_array($booking->status, ['pending', 'confirmed'])) {
+                return ['response' => response()->json(['error' => 'This booking can no longer be cancelled.'], 400)];
+            }
+
+            $eventDate = Carbon::createFromFormat('Y-m-d', substr((string) $booking->event_date, 0, 10), config('app.timezone'))->startOfDay();
+            $cutoffDays = BookingRules::config('cancellation_cutoff_days');
+            if ($booking->status === 'confirmed' && BookingRules::today()->diffInDays($eventDate, false) < $cutoffDays) {
+                return ['response' => response()->json([
+                    'error' => "Confirmed bookings can only be cancelled online up to {$cutoffDays} days before the event. Please submit a booking problem report so our team can help.",
+                ], 400)];
+            }
+
+            $paid = Payment::where('booking_id', $booking->booking_id)->where('status', 'paid')->exists();
+
+            $booking->status = 'cancelled';
+            $booking->save();
+
+            return ['booking' => $booking, 'paid' => $paid, 'response' => response()->json([
+                'message' => $paid
+                    ? 'Booking cancelled. Your payment will be refunded by our team; you will be notified once it is processed.'
+                    : 'Booking cancelled successfully.',
+                'refund_pending' => $paid,
+            ])];
+        });
+
+        if (isset($result['booking'])) {
+            BookingNotifier::cancelledByCustomer($result['booking'], $result['paid']);
         }
 
-        $booking->status = 'cancelled';
-        $booking->save();
-
-        return response()->json(['message' => 'Booking cancelled successfully.']);
+        return $result['response'];
     }
 
     public function payOnline(Request $request, $id)
@@ -168,11 +318,8 @@ class BookingController extends Controller
             // Lock the booking row so a double click or two tabs cannot pay twice.
             $booking = Booking::lockForUpdate()->find($id);
 
-            if (!$booking) {
+            if (!$booking || (int) $booking->customer_id !== (int) $userId) {
                 return response()->json(['error' => 'Booking not found.'], 404);
-            }
-            if ((int) $booking->customer_id !== (int) $userId) {
-                return response()->json(['error' => 'You can only pay for your own bookings.'], 403);
             }
             if (!in_array($booking->status, ['pending', 'confirmed'])) {
                 return response()->json(['error' => 'This booking cannot be paid online.'], 400);
@@ -194,10 +341,15 @@ class BookingController extends Controller
                 'paid_at'        => now(),
             ]);
 
-            $booking->status = 'confirmed';
-            $booking->save();
+            // Paying does not confirm the booking: staff review stays the only way
+            // a booking becomes confirmed, matching the "we review every request" promise.
+            BookingNotifier::paymentRecorded($booking, 'Online', (string) $booking->quoted_total);
 
-            return response()->json(['message' => 'Payment successful. Booking confirmed.']);
+            return response()->json([
+                'message' => $booking->status === 'pending'
+                    ? 'Payment received. Our team will review and confirm your booking.'
+                    : 'Payment received. Thank you!',
+            ]);
         });
     }
 }

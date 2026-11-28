@@ -1,0 +1,123 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { prettyStatus } from '../api';
+
+export function Alert({ type = 'error', children, onClose }) {
+  if (!children) return null;
+  return (
+    <div className={`ui-alert ui-alert-${type}`} role={type === 'error' ? 'alert' : 'status'}>
+      <span className="ui-alert-icon" aria-hidden="true">{type === 'error' ? '!' : type === 'warning' ? '⚠' : '✓'}</span>
+      <div className="ui-alert-body">{children}</div>
+      {onClose && (
+        <button type="button" className="ui-alert-close" onClick={onClose} aria-label="Dismiss message">×</button>
+      )}
+    </div>
+  );
+}
+
+export function Spinner({ label = 'Loading…' }) {
+  return (
+    <div className="ui-loading" role="status">
+      <span className="ui-spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+export function EmptyState({ icon = '✦', title, children, action }) {
+  return (
+    <div className="ui-empty">
+      <span className="ui-empty-icon" aria-hidden="true">{icon}</span>
+      <h3>{title}</h3>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function StatusPill({ status, label }) {
+  return <span className={`ui-pill ui-pill-${status}`}>{label || prettyStatus(status)}</span>;
+}
+
+export function Modal({ open, title, onClose, children, footer, wide = false }) {
+  const panelRef = useRef(null);
+
+  // Pages pass a new onClose function on every render (for example on each
+  // keystroke in a form inside the modal). Reading it from a ref keeps the
+  // focus handling below from re-running, which used to pull focus out of the
+  // field being typed in.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Remember the element that opened the dialog while rendering it, before an
+  // autoFocus control inside the dialog takes focus, so focus can return there.
+  const openerRef = useRef(null);
+  if (!open) openerRef.current = null;
+  else if (openerRef.current === null) openerRef.current = document.activeElement;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = openerRef.current;
+    const onKey = e => { if (e.key === 'Escape') onCloseRef.current?.(); };
+    window.addEventListener('keydown', onKey);
+    // Keep an autoFocus control's focus; otherwise focus the dialog itself.
+    if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
+      panelRef.current.focus();
+    }
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (opener && document.contains(opener)) opener.focus?.();
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  // Portal to <body> so transformed/animated ancestors cannot trap the fixed overlay.
+  return createPortal(
+    <div className="ui-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`ui-modal ${wide ? 'ui-modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panelRef}>
+        <div className="ui-modal-head">
+          <h2>{title}</h2>
+          <button type="button" className="ui-modal-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        <div className="ui-modal-body">{children}</div>
+        {footer && <div className="ui-modal-foot">{footer}</div>}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/** Adds the "is-visible" class once the element scrolls into view. */
+export function Reveal({ as: Tag = 'div', className = '', delay = 0, children, ...rest }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return undefined;
+    if (!('IntersectionObserver' in window)) {
+      setVisible(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <Tag
+      ref={ref}
+      className={`ui-reveal ${visible ? 'is-visible' : ''} ${className}`}
+      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+      {...rest}
+    >
+      {children}
+    </Tag>
+  );
+}

@@ -18,8 +18,20 @@ class Package extends Model
         'description',
         'price_per_guest',
         'minimum_guests',
-        'is_active'
+        'maximum_guests',
+        'is_active',
+        'is_featured',
+        'featured_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_featured' => 'boolean',
+            'maximum_guests' => 'integer',
+            'featured_at' => 'datetime',
+        ];
+    }
 
     public function bookings()
     {

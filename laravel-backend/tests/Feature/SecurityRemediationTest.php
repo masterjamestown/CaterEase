@@ -286,29 +286,13 @@ class SecurityRemediationTest extends TestCase
             'password' => 'Password123!',
         ]);
 
+        // Registration creates the account but does not sign the customer in.
         $registerResponse->assertStatus(201)
-            ->assertJsonStructure(['token', 'user' => ['user_id', 'full_name', 'email', 'role']]);
+            ->assertJsonStructure(['message', 'user' => ['user_id', 'full_name', 'email', 'role']])
+            ->assertJsonMissingPath('token');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
 
-        $token = $registerResponse->json('token');
-
-        // 2. /api/auth/me
-        $meResponse = $this->withHeader('Authorization', "Bearer {$token}")
-            ->getJson('/api/auth/me');
-
-        $meResponse->assertStatus(200)
-            ->assertJson([
-                'email' => 'johndoe@example.com',
-                'full_name' => 'John Doe',
-                'role' => 'customer',
-            ]);
-
-        // 3. Logout
-        $logoutResponse = $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson('/api/auth/logout');
-
-        $logoutResponse->assertStatus(200);
-
-        // 4. Login
+        // 2. Login with the new account
         $loginResponse = $this->postJson('/api/auth/login', [
             'email' => 'johndoe@example.com',
             'password' => 'Password123!',
@@ -316,5 +300,46 @@ class SecurityRemediationTest extends TestCase
 
         $loginResponse->assertStatus(200)
             ->assertJsonStructure(['token', 'user']);
+
+        $token = $loginResponse->json('token');
+
+        // 3. /api/auth/me
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/auth/me')
+            ->assertStatus(200)
+            ->assertJson([
+                'email' => 'johndoe@example.com',
+                'full_name' => 'John Doe',
+                'role' => 'customer',
+            ]);
+
+        // 4. Logout
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/auth/logout')
+            ->assertStatus(200);
+    }
+
+    public function test_failed_registration_does_not_create_account(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'full_name' => 'J',
+            'email' => 'not-an-email',
+            'password' => 'short',
+        ])->assertStatus(400);
+
+        User::create([
+            'full_name' => 'Existing',
+            'email' => 'taken@example.com',
+            'password_hash' => bcrypt('Password123!'),
+            'role' => 'customer',
+        ]);
+
+        $this->postJson('/api/auth/register', [
+            'full_name' => 'Someone Else',
+            'email' => 'taken@example.com',
+            'password' => 'Password123!',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseCount('users', 1);
     }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AccountViolation;
+use App\Models\FeedbackReport;
+use App\Models\FeedbackReportAction;
 use App\Models\Package;
 use App\Models\Booking;
 use App\Models\User;
@@ -22,6 +25,15 @@ class AdminController extends Controller
         $description = trim($request->input('description', ''));
         $price = (float) $request->input('price_per_guest');
         $minGuests = (int) $request->input('minimum_guests');
+        $maxGuestsInput = $request->input('maximum_guests');
+        $maxGuests = $maxGuestsInput === null || $maxGuestsInput === '' ? null : (int) $maxGuestsInput;
+        // A minimum above the booking-wide guest limit would make the package unbookable.
+        if ($minGuests > config('caterease.booking.max_guests')) {
+            return response()->json(['error' => 'Minimum guests cannot be more than ' . config('caterease.booking.max_guests') . '.'], 400);
+        }
+        if ($maxGuests !== null && ($maxGuests < $minGuests || $maxGuests > config('caterease.booking.max_guests'))) {
+            return response()->json(['error' => 'Maximum guests must be at least the minimum and at most ' . config('caterease.booking.max_guests') . '.'], 400);
+        }
 
         if (strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
             $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
@@ -37,6 +49,7 @@ class AdminController extends Controller
             'description' => $description,
             'price_per_guest' => number_format($price, 2, '.', ''),
             'minimum_guests' => $minGuests,
+            'maximum_guests' => $maxGuests,
             'is_active' => 1
         ]);
 
@@ -54,6 +67,15 @@ class AdminController extends Controller
         $description = trim($request->input('description', ''));
         $price = (float) $request->input('price_per_guest');
         $minGuests = (int) $request->input('minimum_guests');
+        $maxGuestsInput = $request->input('maximum_guests');
+        $maxGuests = $maxGuestsInput === null || $maxGuestsInput === '' ? null : (int) $maxGuestsInput;
+        // A minimum above the booking-wide guest limit would make the package unbookable.
+        if ($minGuests > config('caterease.booking.max_guests')) {
+            return response()->json(['error' => 'Minimum guests cannot be more than ' . config('caterease.booking.max_guests') . '.'], 400);
+        }
+        if ($maxGuests !== null && ($maxGuests < $minGuests || $maxGuests > config('caterease.booking.max_guests'))) {
+            return response()->json(['error' => 'Maximum guests must be at least the minimum and at most ' . config('caterease.booking.max_guests') . '.'], 400);
+        }
 
         if (strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
             $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
@@ -68,6 +90,7 @@ class AdminController extends Controller
         $package->description = $description;
         $package->price_per_guest = number_format($price, 2, '.', '');
         $package->minimum_guests = $minGuests;
+        $package->maximum_guests = $maxGuests;
         $package->save();
 
         return response()->json(['message' => 'Package updated successfully.']);
@@ -105,6 +128,29 @@ class AdminController extends Controller
         $package->save();
 
         return response()->json(['message' => 'Package availability updated.']);
+    }
+
+    public function featured(Request $request, $id)
+    {
+        $isFeatured = $request->input('is_featured');
+        if (!is_bool($isFeatured)) {
+            return response()->json(['error' => 'Invalid featured update.'], 400);
+        }
+
+        $package = Package::find($id);
+        if (!$package) {
+            return response()->json(['error' => 'Package not found.'], 404);
+        }
+
+        $package->is_featured = $isFeatured;
+        $package->featured_at = $isFeatured ? now() : null;
+        $package->save();
+
+        return response()->json([
+            'message' => $isFeatured
+                ? ($package->is_active ? 'Package added to Featured.' : 'Package marked as featured. It will appear once it is visible to customers.')
+                : 'Package removed from Featured.',
+        ]);
     }
 
     public function overview()
@@ -169,13 +215,19 @@ class AdminController extends Controller
     {
         $users = User::orderBy('role', 'asc')->orderBy('full_name', 'asc')->get();
         
-        $formattedUsers = $users->map(function ($user) {
+        $restricted = AccountViolation::activeRestriction()
+            ->get(['user_id', 'action'])
+            ->groupBy('user_id')
+            ->map(fn ($rows) => $rows->contains('action', 'suspension') ? 'suspended' : 'restricted');
+
+        $formattedUsers = $users->map(function ($user) use ($restricted) {
             return [
                 'user_id' => $user->user_id,
                 'full_name' => $user->full_name,
                 'email' => $user->email,
                 'role' => $user->role,
                 'created_at' => $user->created_at ? $user->created_at->format('Y-m-d') : null,
+                'account_status' => $restricted[$user->user_id] ?? 'active',
             ];
         });
 
@@ -243,6 +295,17 @@ class AdminController extends Controller
         $hasBookings = Booking::where('customer_id', $id)->exists();
         if ($hasBookings) {
             return response()->json(['error' => 'Cannot delete this user because they have existing bookings.'], 400);
+        }
+
+        $hasHistory = AccountViolation::where('user_id', $id)
+                ->orWhere('reviewed_by', $id)
+                ->orWhere('lifted_by', $id)
+                ->orWhere('appeal_reviewed_by', $id)
+                ->exists()
+            || FeedbackReport::where('customer_id', $id)->orWhere('assigned_to', $id)->exists()
+            || FeedbackReportAction::where('user_id', $id)->exists();
+        if ($hasHistory) {
+            return response()->json(['error' => 'Cannot delete this user because they have feedback, report, or account-violation history.'], 400);
         }
 
         $user->delete();

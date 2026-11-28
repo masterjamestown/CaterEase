@@ -34,10 +34,21 @@ class User extends Authenticatable
         ];
     }
 
+    public function violations()
+    {
+        return $this->hasMany(AccountViolation::class, 'user_id', 'user_id');
+    }
+
+    public function feedbackReports()
+    {
+        return $this->hasMany(FeedbackReport::class, 'customer_id', 'user_id');
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (User $user) {
             $user->tokens()->delete();
+            $user->notifications()->delete();
         });
     }
 }

@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, peso } from '../api';
+import { api, guestLabel, guestRange, peso } from '../api';
+import { packageImage } from '../packageImages';
+import { useConfirm } from '../components/ConfirmDialog';
+import { useScrollIntoView } from '../components/useScrollIntoView';
 
-const emptyForm = { name: '', description: '', price_per_guest: '', minimum_guests: '20' };
-
-const packageImages = [
-  "https://images.unsplash.com/photo-1555244162-803834f70033?q=80&w=1000&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1000&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=1000&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=1000&auto=format&fit=crop"
-];
+const emptyForm = { name: '', description: '', price_per_guest: '', minimum_guests: '20', maximum_guests: '' };
 
 export default function Admin() {
+  const confirm = useConfirm();
   const [packages, setPackages] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -18,6 +15,7 @@ export default function Admin() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const errorRef = useScrollIntoView(error);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
@@ -40,7 +38,8 @@ export default function Admin() {
       name: item.name,
       description: item.description,
       price_per_guest: item.price_per_guest,
-      minimum_guests: item.minimum_guests
+      minimum_guests: item.minimum_guests,
+      maximum_guests: item.maximum_guests ?? ''
     });
     setError('');
     setMessage('');
@@ -61,7 +60,7 @@ export default function Admin() {
       ? 'Are you sure you want to save changes to this package?' 
       : 'Are you sure you want to create this new package?';
       
-    if (!window.confirm(confirmMsg)) return;
+    if (!(await confirm({ title: editingId ? 'Save package changes?' : 'Create this package?', message: confirmMsg, confirmLabel: editingId ? 'Save changes' : 'Create package' }))) return;
 
     setSaving(true);
     setError('');
@@ -86,7 +85,11 @@ export default function Admin() {
   }
 
   async function toggle(item) {
-    if (!window.confirm(`Are you sure you want to ${item.is_active ? 'hide' : 'show'} the "${item.name}" package?`)) return;
+    if (!(await confirm({
+      title: `${item.is_active ? 'Hide' : 'Show'} "${item.name}"?`,
+      message: item.is_active ? 'Customers will no longer see or book this package. Existing bookings are not affected.' : 'Customers will be able to see and book this package again.',
+      confirmLabel: item.is_active ? 'Hide package' : 'Show package',
+    }))) return;
     
     setError('');
     setMessage('');
@@ -99,8 +102,20 @@ export default function Admin() {
     }
   }
 
+  async function toggleFeatured(item) {
+    setError('');
+    setMessage('');
+    try {
+      const res = await api(`/admin/packages/${item.package_id}/featured`, { method: 'PATCH', body: JSON.stringify({ is_featured: !item.is_featured }) });
+      setMessage(res.message);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function deletePackage(id) {
-    if (!window.confirm('Are you sure you want to permanently delete this package? This cannot be undone.')) return;
+    if (!(await confirm({ title: 'Delete this package?', message: 'This permanently deletes the package and cannot be undone.', confirmLabel: 'Delete package', tone: 'danger' }))) return;
     
     setError('');
     setMessage('');
@@ -128,7 +143,7 @@ export default function Admin() {
         <p className="admin-subtitle">Add new offerings and manage which packages customers can book.</p>
       </div>
 
-      {error && <div className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
 
       <div className="admin-grid-layout">
@@ -155,6 +170,10 @@ export default function Admin() {
                 <input required type="number" min="1" step="1" value={form.minimum_guests} onChange={e => setForm({ ...form, minimum_guests: e.target.value })} />
               </label>
             </div>
+            <label>
+              Maximum guests <span className="optional">(optional; leave blank for no package limit)</span>
+              <input type="number" min={form.minimum_guests || 1} step="1" value={form.maximum_guests} onChange={e => setForm({ ...form, maximum_guests: e.target.value })} />
+            </label>
             
             <div style={{ display: 'flex', gap: '10px' }}>
               <button className="ce-btn ce-btn-gold" style={{ flex: 1 }} type="submit" disabled={saving}>
@@ -175,10 +194,11 @@ export default function Admin() {
           {!loading && !packages.length && <div className="empty">No packages have been added.</div>}
           
           <div className="admin-package-grid">
-            {currentItems.map((item, index) => (
+            {currentItems.map(item => (
               <article className="admin-package-card" key={item.package_id}>
                 <div className="admin-package-img-wrapper">
-                  <img src={packageImages[(indexOfFirstItem + index) % 4]} alt={item.name} />
+                  <img src={packageImage(item)} alt={item.name} loading="lazy" />
+                  {item.is_featured && <span className="admin-package-badge featured">★ Featured</span>}
                   <span className={`admin-package-badge ${item.is_active ? 'active' : 'hidden'}`}>
                     {item.is_active ? 'Available' : 'Hidden'}
                   </span>
@@ -190,7 +210,7 @@ export default function Admin() {
                   <div className="admin-package-footer" style={{ flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                       <strong>{peso(item.price_per_guest)}</strong>
-                      <small>per guest · min. {item.minimum_guests} guests</small>
+                      <small>per guest · {item.maximum_guests ? guestRange(item.minimum_guests, item.maximum_guests) : `min. ${guestLabel(item.minimum_guests)}`}</small>
                     </div>
                     <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                       <button className="ce-btn ce-btn-outline" style={{ padding: '8px 12px', fontSize: '0.75rem' }} type="button" onClick={() => handleEditClick(item)}>
@@ -198,6 +218,9 @@ export default function Admin() {
                       </button>
                       <button className="ce-btn ce-btn-outline" style={{ padding: '8px 12px', fontSize: '0.75rem' }} type="button" onClick={() => toggle(item)}>
                         {item.is_active ? 'Hide' : 'Show'}
+                      </button>
+                      <button className={`ce-btn ${item.is_featured ? 'ce-btn-gold' : 'ce-btn-outline'}`} style={{ padding: '8px 12px', fontSize: '0.75rem' }} type="button" aria-pressed={Boolean(item.is_featured)} onClick={() => toggleFeatured(item)} title={item.is_active ? 'Show this package in the Featured section' : 'Featured packages only appear while visible'}>
+                        {item.is_featured ? '★ Featured' : '☆ Feature'}
                       </button>
                       <button 
                         className="ce-btn ce-btn-outline" 

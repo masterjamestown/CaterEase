@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Services\BookingNotifier;
+use App\Services\BookingRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +19,7 @@ class StaffController extends Controller
             'event_time' => substr($booking->event_time, 0, 5),
             'guest_count' => $booking->guest_count,
             'venue' => $booking->venue,
+            'contact_number' => $booking->contact_number,
             'special_requests' => $booking->special_requests,
             'quoted_total' => number_format((float)$booking->quoted_total, 2, '.', ''),
             'status' => $booking->status,
@@ -77,8 +80,18 @@ class StaffController extends Controller
                 ], 400);
             }
 
+            // Completed is final and invites the customer to leave feedback, so it
+            // cannot be set before the event has taken place (Manila calendar day).
+            if ($status === 'completed' && substr((string) $booking->event_date, 0, 10) > BookingRules::today()->toDateString()) {
+                return response()->json(['error' => 'A booking can be marked completed on or after its event date.'], 400);
+            }
+
+            $from = $booking->status;
             $booking->status = $status;
             $booking->save();
+
+            $paid = Payment::where('booking_id', $booking->booking_id)->where('status', 'paid')->exists();
+            BookingNotifier::statusChanged($booking, $from, $status, $paid);
 
             return response()->json(['message' => 'Booking status updated.']);
         });
@@ -110,6 +123,8 @@ class StaffController extends Controller
                 'paid_at' => now(),
             ]);
 
+            BookingNotifier::paymentRecorded($booking, 'Cash', (string) $booking->quoted_total);
+
             return response()->json(['message' => 'Payment recorded successfully.']);
         });
     }
@@ -133,6 +148,8 @@ class StaffController extends Controller
 
             $payment->status = 'refunded';
             $payment->save();
+
+            BookingNotifier::refunded($booking, (string) $payment->amount);
 
             return response()->json(['message' => 'Payment refunded successfully.']);
         });

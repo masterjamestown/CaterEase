@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AccountStanding;
+use App\Support\Input;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -10,10 +12,15 @@ class AuthController extends Controller
 {
     public function register(Request $request)
     {
-        $fullName = trim($request->input('full_name', ''));
-        $email = strtolower(trim($request->input('email', '')));
+        $fullName = Input::text($request->input('full_name'));
+        $email = Input::text($request->input('email'));
         $password = $request->input('password');
         $passwordByteLength = is_string($password) ? strlen($password) : 0;
+
+        if ($fullName === null || $email === null) {
+            return response()->json(['error' => 'Enter a valid name, email, and password (8–72 bytes).'], 400);
+        }
+        $email = strtolower($email);
 
         if (
             strlen($fullName) < 2 || strlen($fullName) > 120 ||
@@ -34,10 +41,9 @@ class AuthController extends Controller
             'role' => 'customer',
         ]);
 
-        $token = $user->createToken('caterease_token')->plainTextToken;
-
+        // Registration does not sign the customer in; they log in with the new account.
         return response()->json([
-            'token' => $token,
+            'message' => 'Account created successfully. Please log in with your new account.',
             'user' => [
                 'user_id' => $user->user_id,
                 'full_name' => $user->full_name,
@@ -49,10 +55,10 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $email = strtolower(trim($request->input('email', '')));
+        $email = strtolower((string) Input::text($request->input('email')));
         $password = $request->input('password');
 
-        if (!$email || !is_string($password)) {
+        if ($email === '' || !is_string($password)) {
             return response()->json(['error' => 'Enter your email and password.'], 400);
         }
 
@@ -60,6 +66,12 @@ class AuthController extends Controller
 
         if (!$user || !password_verify($password, $user->password_hash)) {
             return response()->json(['error' => 'Incorrect email or password.'], 401);
+        }
+
+        if (AccountStanding::isSuspended($user->user_id)) {
+            return response()->json([
+                'error' => 'This account is suspended. Contact ' . config('caterease.support_email') . ' for assistance.',
+            ], 403);
         }
 
         $token = $user->createToken('caterease_token')->plainTextToken;

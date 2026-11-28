@@ -1,6 +1,8 @@
 import './AdminOverview.css';
 import { useCallback, useEffect, useState } from 'react';
-import { api, peso, prettyStatus } from '../api';
+import { api, manilaToday, peso, prettyStatus } from '../api';
+import { useConfirm } from '../components/ConfirmDialog';
+import { useScrollIntoView } from '../components/useScrollIntoView';
 
 const statuses = ['pending', 'confirmed', 'in_preparation', 'completed', 'cancelled'];
 const tabs = ['all', ...statuses];
@@ -15,9 +17,11 @@ const transitions = {
 };
 
 export default function Staff() {
+  const confirm = useConfirm();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const errorRef = useScrollIntoView(error);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -45,7 +49,7 @@ export default function Staff() {
   }, [searchQuery, activeTab]);
 
   async function update(id, status) {
-    if (!window.confirm(`Are you sure you want to change this booking's status to "${prettyStatus(status)}"?`)) return;
+    if (!(await confirm({ title: `Mark booking #${id} as ${prettyStatus(status)}?`, message: 'The customer will be notified of this change.', confirmLabel: 'Update status', tone: status === 'cancelled' ? 'danger' : 'default' }))) return;
     setBusy(id);
     setError('');
     setMessage('');
@@ -61,7 +65,7 @@ export default function Staff() {
   }
 
   async function payBooking(id) {
-    if (!window.confirm('Mark this booking as paid (Cash)?')) return;
+    if (!(await confirm({ title: 'Record cash payment?', message: `Mark booking #${id} as paid in cash. The customer will be notified.`, confirmLabel: 'Record payment' }))) return;
     setBusy(id);
     setError('');
     setMessage('');
@@ -77,7 +81,7 @@ export default function Staff() {
   }
 
   async function refundBooking(id) {
-    if (!window.confirm('Are you sure you want to refund this payment?')) return;
+    if (!(await confirm({ title: 'Refund this payment?', message: `Mark the payment for booking #${id} as refunded. The customer will be notified.`, confirmLabel: 'Refund payment', tone: 'danger' }))) return;
     setBusy(id);
     setError('');
     setMessage('');
@@ -99,7 +103,8 @@ export default function Staff() {
       item.full_name.toLowerCase().includes(query) ||
       item.email.toLowerCase().includes(query) ||
       item.package_name.toLowerCase().includes(query) ||
-      String(item.booking_id).includes(query);
+      String(item.booking_id).includes(query) ||
+      (item.contact_number || '').includes(query);
       
     return matchesTab && matchesSearch;
   });
@@ -120,7 +125,7 @@ export default function Staff() {
       </div>
 
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }}>{message}</div>}
-      {error && <div className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }}>{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
 
       <div style={{ marginBottom: '20px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
         {tabs.map(tab => (
@@ -148,7 +153,7 @@ export default function Staff() {
           <span className="staff-search-icon">🔍</span>
           <input
             type="search"
-            placeholder="Search by customer name, email, package, or ID..."
+            placeholder="Search by customer name, email, phone, package, or ID..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="staff-search-input"
@@ -164,7 +169,7 @@ export default function Staff() {
 
       <div className="staff-grid">
         {currentItems.map(item => (
-          <article className="staff-booking-card" key={item.booking_id}>
+          <article className="staff-booking-card ui-lift" key={item.booking_id}>
             <div className="staff-card-header">
               <div>
                 <span className="ce-eyebrow">BOOKING #{item.booking_id}</span>
@@ -178,6 +183,13 @@ export default function Staff() {
                 <span className="staff-detail-label">Customer</span>
                 <strong className="staff-detail-value">{item.full_name}</strong>
                 <span className="staff-detail-sub">{item.email}</span>
+                {item.contact_number ? (
+                  <a className="staff-detail-sub staff-contact" href={`tel:${item.contact_number.replace(/[^\d+]/g, '')}`}>
+                    {item.contact_number}
+                  </a>
+                ) : (
+                  <span className="staff-detail-sub ui-muted">No contact number on file</span>
+                )}
               </div>
               <div className="staff-detail-group">
                 <span className="staff-detail-label">Event Date</span>
@@ -216,12 +228,21 @@ export default function Staff() {
                     <option
                       value={status}
                       key={status}
-                      disabled={status !== item.status && !transitions[item.status]?.includes(status)}
+                      disabled={
+                        status !== item.status && (
+                          !transitions[item.status]?.includes(status)
+                          // Matches the server: completed only on or after the event day.
+                          || (status === 'completed' && String(item.event_date).slice(0, 10) > manilaToday())
+                        )
+                      }
                     >
                       {prettyStatus(status)}
                     </option>
                   ))}
                 </select>
+                {item.status === 'in_preparation' && String(item.event_date).slice(0, 10) > manilaToday() && (
+                  <small className="ui-muted">Can be marked completed from the event day.</small>
+                )}
               </div>
 
               <div className="staff-payment-control">

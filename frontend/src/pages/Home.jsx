@@ -1,7 +1,37 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, peso } from '../api';
+import { api } from '../api';
 import { useAuth } from '../AuthContext';
+import PackageCard from '../components/PackageCard';
+import { Reveal } from '../components/ui';
+
+const WINDOW_LABELS = { 30: 'Last 30 days', 90: 'Last 90 days', 365: 'Last 12 months' };
+
+function PackageSection({ id, eyebrow, title, accent, description, packages, canBook, badge, meta, children }) {
+  return (
+    <section className="ce-section ce-packages-section ce-discovery" id={id}>
+      <div className="ce-container">
+        <Reveal className="ce-section-header">
+          <div>
+            <span className="ce-eyebrow">{eyebrow}</span>
+            <h2 className="ce-section-title">{title} <span className="ce-gold">{accent}</span></h2>
+          </div>
+          <div className="ce-section-side">
+            <p className="ce-section-desc">{description}</p>
+            {children}
+          </div>
+        </Reveal>
+        <div className="ce-packages-grid">
+          {packages.map((pkg, i) => (
+            <Reveal key={pkg.package_id} delay={Math.min(i, 3) * 90}>
+              <PackageCard pkg={pkg} canBook={canBook} badge={badge?.(pkg)} meta={meta?.(pkg, i)} />
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const TESTIMONIALS = [
   {
@@ -29,6 +59,8 @@ export default function Home() {
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [discovery, setDiscovery] = useState(null);
+  const [pickWindow, setPickWindow] = useState(90);
 
   const [testimonialIndex, setTestimonialIndex] = useState(0);
   const [inquiry, setInquiry] = useState({ name: '', number: '', email: '', eventType: '', message: '' });
@@ -39,6 +71,10 @@ export default function Home() {
   useEffect(() => {
     api('/packages').then(setPackages).catch(err => setError(err.message)).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    api(`/packages/discovery?window=${pickWindow}`).then(setDiscovery).catch(() => setDiscovery(null));
+  }, [pickWindow]);
 
   const currentTestimonial = TESTIMONIALS[testimonialIndex];
 
@@ -68,7 +104,7 @@ export default function Home() {
   return (
     <div className="ce-page">
       <header className="ce-hero">
-        <div className="ce-container">
+        <div className="ce-container ce-hero-inner">
           <span className="ce-eyebrow">EFFORTLESS CATERING MANAGEMENT</span>
           <h1 className="ce-hero-title">
             Smart catering management, made <span className="ce-gold-italic">simple!</span>
@@ -88,7 +124,7 @@ export default function Home() {
           <div className="ce-container">
             <span className="ce-eyebrow">EXPLORE OUR GALLERY!!!</span>
             <h2 className="ce-section-title">Delight in Our <span className="ce-gold">Culinary Creations!</span></h2>
-            <div className="ce-gallery-grid">
+            <Reveal className="ce-gallery-grid">
               <div className="ce-gallery-tall">
                 <img src="https://images.unsplash.com/photo-1551024709-8f23befc6f87?q=80&w=900&auto=format&fit=crop" alt="Appetizers" />
               </div>
@@ -103,51 +139,84 @@ export default function Home() {
               <div className="ce-gallery-tall">
                 <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=900&auto=format&fit=crop" alt="Banquet" />
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
 
+        {discovery?.featured?.length > 0 && (
+          <PackageSection
+            id="featured"
+            eyebrow="HAND-PICKED BY OUR TEAM"
+            title="Featured"
+            accent="Packages"
+            description="Signature menus our team recommends this season."
+            packages={discovery.featured}
+            canBook={canBook}
+            badge={() => '★ Featured'}
+          />
+        )}
+
+        {discovery?.top_picks?.length > 0 && (
+          <PackageSection
+            id="top-picks"
+            eyebrow="TRENDING WITH OUR CUSTOMERS"
+            title="Top"
+            accent="Picks"
+            description="Ranked by real bookings (cancelled bookings excluded)."
+            packages={discovery.top_picks}
+            canBook={canBook}
+            badge={(pkg) => `#${discovery.top_picks.indexOf(pkg) + 1} Top pick`}
+            meta={(pkg) => `${pkg.booking_count} booking${pkg.booking_count === 1 ? '' : 's'} · ${WINDOW_LABELS[discovery.window_days].toLowerCase()}`}
+          >
+            <div className="ce-window-toggle" role="group" aria-label="Top picks period">
+              {(discovery.available_windows || [30, 90, 365]).map(w => (
+                <button key={w} type="button" className={pickWindow === w ? 'is-active' : ''} aria-pressed={pickWindow === w} onClick={() => setPickWindow(w)}>
+                  {WINDOW_LABELS[w]}
+                </button>
+              ))}
+            </div>
+          </PackageSection>
+        )}
+
+        {discovery?.popular?.length > 0 && (
+          <PackageSection
+            id="popular"
+            eyebrow="ALL-TIME FAVOURITES"
+            title="Popular"
+            accent="Packages"
+            description="Our most-booked packages of all time."
+            packages={discovery.popular}
+            canBook={canBook}
+            meta={(pkg) => `${pkg.booking_count} booking${pkg.booking_count === 1 ? '' : 's'} all time`}
+          />
+        )}
+
         <section className="ce-section ce-packages-section" id="packages">
           <div className="ce-container">
-            <div className="ce-section-header">
+            <Reveal className="ce-section-header">
               <div>
                 <span className="ce-eyebrow">CURATED FOR EVERY CELEBRATION!</span>
-                <h2 className="ce-section-title">Find Your <span className="ce-gold">Perfect Package!</span></h2>
+                <h2 className="ce-section-title">Explore All <span className="ce-gold">Packages</span></h2>
               </div>
               <p className="ce-section-desc">From intimate get-togethers to grand gatherings, explore a menu made for your occasion.</p>
-            </div>
+            </Reveal>
 
-            {loading && <div className="empty">Hintay po, loading pa ang packages...</div>}
+            {loading && <div className="ce-skeleton-grid" aria-label="Loading packages">{[0, 1, 2].map(i => <div key={i} className="ce-skeleton-card" />)}</div>}
             {error && <div className="notice warning">{error}</div>}
+            {!loading && !error && !packages.length && <div className="empty">No packages are available right now. Please check back soon.</div>}
 
             <div className="ce-packages-grid">
               {packages.map((pkg, index) => (
-                <article className="ce-package-card" key={pkg.package_id}>
-                  <div className="ce-package-img">
-                    <img src={['https://images.unsplash.com/photo-1555244162-803834f70033?q=80&w=1000&auto=format&fit=crop', 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1000&auto=format&fit=crop', 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=1000&auto=format&fit=crop', 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=1000&auto=format&fit=crop'][index % 4]} alt={pkg.name} />
-                  </div>
-                  <div className="ce-package-body">
-                    <span className="ce-eyebrow">PACKAGE {String(index + 1).padStart(2, '0')}</span>
-                    <h3>{pkg.name}</h3>
-                    <p>{pkg.description}</p>
-                    <div className="ce-package-footer">
-                      <div>
-                        <strong className="ce-price">{peso(pkg.price_per_guest)}</strong>
-                        <span className="ce-min-guests">per guest · min. {pkg.minimum_guests} guests</span>
-                      </div>
-                      {canBook && (
-                        <Link to={`/book?package=${pkg.package_id}`} className="ce-btn ce-btn-gold ce-btn-sm">Book now ↗</Link>
-                      )}
-                    </div>
-                  </div>
-                </article>
+                <Reveal key={pkg.package_id} delay={Math.min(index % 3, 2) * 90}>
+                  <PackageCard pkg={pkg} canBook={canBook} meta={`PACKAGE ${String(index + 1).padStart(2, '0')}`} badge={pkg.is_featured ? '★ Featured' : null} />
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
         <section className="ce-section ce-chef-section" id="chefs">
-          <div className="ce-container ce-chef-grid">
+          <Reveal className="ce-container ce-chef-grid">
             <div className="ce-chef-copy">
               <span className="ce-eyebrow">MEET OUR CHEFS</span>
               <h2 className="ce-section-title">The Chefs Behind <span className="ce-gold">Culinary Brilliance</span></h2>
@@ -170,7 +239,7 @@ export default function Home() {
                 <span>Sous Chef</span>
               </article>
             </div>
-          </div>
+          </Reveal>
         </section>
 
         <section className="ce-banner">
@@ -185,7 +254,7 @@ export default function Home() {
           <div className="ce-container">
             <span className="ce-eyebrow">WHAT THEY SAY?</span>
             <h2 className="ce-section-title">Exquisite Catering, <br /><span className="ce-gold">Unforgettable Memories</span></h2>
-            <div className="ce-testimonial-wrapper">
+            <Reveal className="ce-testimonial-wrapper">
               <div className="ce-quote-mark" aria-hidden="true">“</div>
               <article className="ce-testimonial-card">
                 <div className="ce-testimonial-content">
@@ -203,7 +272,7 @@ export default function Home() {
                   <img src={currentTestimonial.image} alt={currentTestimonial.author} />
                 </div>
               </article>
-            </div>
+            </Reveal>
           </div>
         </section>
 

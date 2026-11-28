@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, peso, prettyStatus } from '../api';
+import { api, guestLabel, peso, prettyStatus } from '../api';
+import AnalyticsDashboard from '../components/AnalyticsDashboard';
 import './AdminOverview.css';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -72,7 +73,7 @@ export default function AdminOverview() {
       <div className="ov-head no-print">
         <div>
           <span className="eyebrow green">ADMINISTRATOR</span>
-          <h1>Overview dashboard</h1>
+          <h1>Business analytics</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <p>A live snapshot of CaterEase bookings, packages, and customer activity.</p>
@@ -83,6 +84,13 @@ export default function AdminOverview() {
             Export PDF
           </button>
         </div>
+      </div>
+
+      <AnalyticsDashboard endpoint="/admin/analytics" />
+
+      <div className="ov-section-head">
+        <h2>All-time snapshot</h2>
+        <p>Totals across every booking, regardless of the period above.</p>
       </div>
 
       <div className="ov-stats">
@@ -152,7 +160,7 @@ export default function AdminOverview() {
                     </div>
                     <div className="ov-event-body">
                       <h3>{event.package_name}</h3>
-                      <p>{event.event_time} · {event.guest_count} guests · {event.venue}</p>
+                      <p>{event.event_time} · {guestLabel(event.guest_count)} · {event.venue}</p>
                     </div>
                   </div>
                 );

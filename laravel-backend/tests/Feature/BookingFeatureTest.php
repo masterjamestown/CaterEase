@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Package;
 use App\Models\User;
 use DateTimeImmutable;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class BookingFeatureTest extends TestCase
@@ -48,7 +49,7 @@ class BookingFeatureTest extends TestCase
 
     private function futureDate(bool $weekend): string
     {
-        $date = new DateTimeImmutable('tomorrow');
+        $date = new DateTimeImmutable('+7 days');
 
         while ($weekend ? (int) $date->format('N') < 6 : (int) $date->format('N') > 5) {
             $date = $date->modify('+1 day');
@@ -177,7 +178,7 @@ class BookingFeatureTest extends TestCase
     {
         $token = $this->createCustomerToken();
         $package = $this->createPackage();
-        $startDate = new DateTimeImmutable('tomorrow');
+        $startDate = new DateTimeImmutable('+7 days');
 
         for ($i = 0; $i < 3; $i++) {
             $date = $startDate->modify("+{$i} days")->format('Y-m-d');
@@ -256,7 +257,7 @@ class BookingFeatureTest extends TestCase
 
         $paymentResponse->assertStatus(200)
             ->assertJson([
-                'message' => 'Payment successful. Booking confirmed.',
+                'message' => 'Payment received. Our team will review and confirm your booking.',
             ]);
 
         $this->assertDatabaseHas('payments', [
@@ -266,9 +267,10 @@ class BookingFeatureTest extends TestCase
             'status' => 'paid',
         ]);
 
+        // Paying does not bypass staff review: the booking stays pending.
         $this->assertDatabaseHas('bookings', [
             'booking_id' => $bookingId,
-            'status' => 'confirmed',
+            'status' => 'pending',
         ]);
     }
 
@@ -427,8 +429,9 @@ class BookingFeatureTest extends TestCase
         $staffToken = $this->createStaffToken();
         $package = $this->createPackage();
 
+        $eventDate = $this->futureDate(false);
         $bookingId = $this->withHeader('Authorization', "Bearer {$customerToken}")
-            ->postJson('/api/bookings', $this->bookingPayload($package, $this->futureDate(false)))
+            ->postJson('/api/bookings', $this->bookingPayload($package, $eventDate))
             ->json('booking_id');
 
         $this->app['auth']->forgetGuards();
@@ -438,6 +441,9 @@ class BookingFeatureTest extends TestCase
         $staff('completed')->assertStatus(400); // cannot skip straight to completed
         $staff('confirmed')->assertStatus(200);
         $staff('in_preparation')->assertStatus(200);
+        $staff('completed')->assertStatus(400); // not before the event day
+
+        $this->travelTo(Carbon::parse($eventDate . ' 09:00:00', 'Asia/Manila'));
         $staff('completed')->assertStatus(200);
         $staff('pending')->assertStatus(400);   // completed is final
 

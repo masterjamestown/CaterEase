@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { useConfirm } from '../components/ConfirmDialog';
+import { Modal } from '../components/ui';
+import { useScrollIntoView } from '../components/useScrollIntoView';
+import { useAuth } from '../AuthContext';
 
 export default function AdminUsers() {
+  const confirm = useConfirm();
+  const { user: me } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const errorRef = useScrollIntoView(error);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(null);
+  const [tempPassword, setTempPassword] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -24,7 +32,7 @@ export default function AdminUsers() {
   }, []);
 
   async function changeRole(id, newRole) {
-    if (!window.confirm(`Are you sure you want to change this user's role to ${newRole.toUpperCase()}?`)) {
+    if (!(await confirm({ title: 'Change role?', message: `This user will become ${newRole.toUpperCase()} and gain or lose access accordingly.`, confirmLabel: `Make ${newRole}` }))) {
       loadUsers(); 
       return;
     }
@@ -48,7 +56,7 @@ export default function AdminUsers() {
   }
 
   async function deleteUser(id) {
-    if (!window.confirm('Are you sure you want to permanently delete this user?')) return;
+    if (!(await confirm({ title: 'Delete this user?', message: 'This permanently deletes the account and cannot be undone.', confirmLabel: 'Delete user', tone: 'danger' }))) return;
     setBusy(id);
     setError('');
     setMessage('');
@@ -60,6 +68,35 @@ export default function AdminUsers() {
       setError(err.message);
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function resetPassword(user) {
+    if (!(await confirm({
+      title: `Reset ${user.full_name}'s password?`,
+      message: 'A temporary password will be created and shown once. The user is signed out everywhere and should change it after logging in.',
+      confirmLabel: 'Reset password',
+      tone: 'danger',
+    }))) return;
+    setBusy(user.user_id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await api(`/admin/users/${user.user_id}/reset-password`, { method: 'POST' });
+      setTempPassword({ name: user.full_name, email: user.email, password: res.temporary_password, copied: false });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function copyTemp() {
+    try {
+      await navigator.clipboard.writeText(tempPassword.password);
+      setTempPassword(t => ({ ...t, copied: true }));
+    } catch {
+      setTempPassword(t => ({ ...t, copied: false }));
     }
   }
 
@@ -78,7 +115,7 @@ export default function AdminUsers() {
         <p className="admin-subtitle">Manage system access and promote customers to staff or admin roles.</p>
       </div>
 
-      {error && <div className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
 
       {loading && <div className="empty">Loading users...</div>}
@@ -113,6 +150,11 @@ export default function AdminUsers() {
                     <span className={`role-pill role-${user.role}`}>
                       {user.role}
                     </span>
+                    {user.account_status && user.account_status !== 'active' && (
+                      <span className={`ui-pill ui-pill-${user.account_status === 'suspended' ? 'rejected' : 'restricted'}`} style={{ marginLeft: 6 }}>
+                        {user.account_status}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <div className="table-actions">
@@ -126,6 +168,17 @@ export default function AdminUsers() {
                         <option value="staff">Staff</option>
                         <option value="admin">Admin</option>
                       </select>
+                      {user.user_id !== me?.user_id && (
+                        <button
+                          type="button"
+                          onClick={() => resetPassword(user)}
+                          disabled={busy === user.user_id}
+                          className="premium-reset-btn"
+                          title="Create a temporary password for this user"
+                        >
+                          Reset password
+                        </button>
+                      )}
                       {user.role !== 'admin' && (
                         <button
                           onClick={() => deleteUser(user.user_id)}
@@ -156,6 +209,24 @@ export default function AdminUsers() {
           <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
         </div>
       )}
+
+      <Modal
+        open={Boolean(tempPassword)}
+        title="Temporary password created"
+        onClose={() => setTempPassword(null)}
+        footer={<button type="button" className="ce-btn ce-btn-gold" onClick={() => setTempPassword(null)}>Done</button>}
+      >
+        {tempPassword && (
+          <div className="temp-password">
+            <p>Give this to <strong>{tempPassword.name}</strong> ({tempPassword.email}) privately. It will not be shown again.</p>
+            <div className="temp-password-box">
+              <code>{tempPassword.password}</code>
+              <button type="button" className="ce-btn ce-btn-outline ce-btn-sm" onClick={copyTemp}>{tempPassword.copied ? 'Copied ✓' : 'Copy'}</button>
+            </div>
+            <p className="ui-muted">They were signed out everywhere and received a notification to change it after logging in.</p>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }
