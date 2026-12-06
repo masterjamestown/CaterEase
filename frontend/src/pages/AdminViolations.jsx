@@ -19,12 +19,12 @@ const LEVELS = [
 ];
 
 const TABS = [
-  { id: '', label: 'All' },
-  { id: 'suspected', label: 'Suspected' },
-  { id: 'active', label: 'Active restrictions' },
-  { id: 'appeals', label: 'Pending appeals' },
-  { id: 'confirmed', label: 'Confirmed' },
-  { id: 'dismissed', label: 'Dismissed' },
+  { id: '', label: 'All', count: 'total' },
+  { id: 'suspected', label: 'Suspected', count: 'suspected' },
+  { id: 'active', label: 'Active restrictions', count: 'active' },
+  { id: 'appeals', label: 'Pending appeals', count: 'appeals' },
+  { id: 'confirmed', label: 'Confirmed', count: 'confirmed' },
+  { id: 'dismissed', label: 'Dismissed', count: 'dismissed' },
 ];
 
 const blankIssue = { user_id: '', category: 'policy_violation', severity: 'low', description: '', level: 1, reason: '', restriction_days: 3 };
@@ -142,15 +142,19 @@ export default function AdminViolations() {
       </div>
 
       <StatCards items={[
-        { key: 'total', label: 'All records', value: counts.total, icon: '🗂', tone: 'green', note: 'Every warning and flag', onClick: () => setTab(''), active: tab === '' },
-        { key: 'suspected', label: 'Awaiting review', value: counts.suspected, icon: '🔍', tone: 'gold', note: 'Flagged automatically', onClick: () => setTab('suspected'), active: tab === 'suspected' },
-        { key: 'appeals', label: 'Pending appeals', value: counts.appeals, icon: '✉', tone: 'lilac', note: 'Customers asking for review', onClick: () => setTab('appeals'), active: tab === 'appeals' },
-        { key: 'active', label: 'Active restrictions', value: counts.active, icon: '⛔', tone: 'clay', note: 'Cannot book right now', onClick: () => setTab('active'), active: tab === 'active' },
-        { key: 'confirmed', label: 'Confirmed', value: counts.confirmed, icon: '✓', tone: 'sage', note: `${counts.dismissed || 0} dismissed`, onClick: () => setTab('confirmed'), active: tab === 'confirmed' },
-      ]} />
+        { key: 'total', label: 'Total records', value: counts.total, icon: 'folder', tone: 'green', note: 'All warnings and flags' },
+        { key: 'suspected', label: 'Awaiting review', value: counts.suspected, total: counts.total, icon: 'search', tone: 'gold', note: 'Flagged automatically' },
+        { key: 'appeals', label: 'Pending appeals', value: counts.appeals, total: counts.total, icon: 'mail', tone: 'lilac', note: 'Requests for reconsideration' },
+        { key: 'active', label: 'Active restrictions', value: counts.active, total: counts.total, icon: 'ban', tone: 'clay', note: 'Accounts unable to book' },
+        { key: 'confirmed', label: 'Confirmed', value: counts.confirmed, total: counts.total, icon: 'check', tone: 'sage', note: `${counts.dismissed || 0} dismissed` },
+      ]} title="Violation summary" />
 
       <div className="ui-tabs" role="tablist">
-        {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-active' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
+        {TABS.map(t => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-active' : ''} onClick={() => setTab(t.id)}>
+            {t.label}{counts[t.count] !== undefined ? ` (${counts[t.count]})` : ''}
+          </button>
+        ))}
       </div>
 
       <Alert onClose={() => setError('')}>{!modal && error}</Alert>

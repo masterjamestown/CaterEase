@@ -20,6 +20,7 @@ import { ConfirmProvider } from './components/ConfirmDialog';
 import AdminReports from './pages/AdminReports';
 import AdminViolations from './pages/AdminViolations';
 import NotificationBell from './components/NotificationBell';
+import { AccountButton, FeedbackButton } from './components/HeaderActions';
 import './styles.css';
 import { Skeleton } from './components/ui';
 
@@ -53,8 +54,6 @@ function Header() {
           <a href="/" onClick={goHome} className={location.pathname === '/' && !location.hash ? 'active' : ''}>Home</a>
           <NavLink to="/packages">Packages</NavLink>
           {user?.role === 'customer' && <NavLink to="/my-bookings">My bookings</NavLink>}
-          {user?.role === 'customer' && <NavLink to="/feedback">Feedback</NavLink>}
-          {user?.role === 'customer' && <NavLink to="/account">Account</NavLink>}
           {(user?.role === 'staff' || user?.role === 'admin') && <NavLink to="/staff">Operations</NavLink>}
           {user?.role === 'admin' && <NavLink to="/admin/overview">Dashboard</NavLink>}
           {user?.role === 'admin' && <NavLink to="/admin" end>Manage packages</NavLink>}
@@ -63,8 +62,11 @@ function Header() {
         <div className="nav-account">
           {user ? (
             <>
-              <NotificationBell allHref={user.role === 'customer' ? '/notifications' : '/staff/notifications'} />
-              <span className="nav-name" title={user.full_name}>Hi, {user.full_name.split(' ')[0]}</span>
+              <div className="hdr-icons">
+                {user.role === 'customer' && <FeedbackButton />}
+                <NotificationBell allHref={user.role === 'customer' ? '/notifications' : '/staff/notifications'} />
+                <AccountButton to={user.role === 'customer' ? '/account' : '/staff/account'} />
+              </div>
               <button className="button outline small" onClick={() => { logout(); navigate('/'); }}>Log out</button>
             </>
           ) : (

@@ -2,6 +2,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { useState, useEffect } from 'react';
 import NotificationBell from './components/NotificationBell';
+import { LoginGreeting } from './components/HeaderActions';
 import './AdminLayout.css';
 
 const ICONS = {
@@ -142,6 +143,7 @@ export default function AdminLayout({ children }) {
           </div>
           <div className="al-topbar-actions">
             <NotificationBell allHref="/staff/notifications" />
+            <LoginGreeting className="is-topbar" />
           </div>
         </header>
         <div className="al-content page-enter" key={location.pathname}>

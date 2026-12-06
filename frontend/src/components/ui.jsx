@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { prettyStatus } from '../api';
+import { formatDateTime, prettyStatus } from '../api';
 
 export function Alert({ type = 'error', children, onClose }) {
   if (!children) return null;
@@ -99,29 +99,73 @@ export function CountUp({ value, format = v => Math.round(v).toLocaleString(), d
  * items: [{ key, label, value, note?, icon?, tone?, onClick?, active? }].
  * A card with onClick is a button (e.g. to filter the list below it).
  */
-export function StatCards({ items }) {
+// Line icons for summary panels (24x24, drawn with the current text colour).
+const STAT_ICONS = {
+  bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+  mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',
+  alert: 'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01',
+  calendar: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM16 2v4M8 2v4M3 10h18',
+  folder: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
+  ban: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM4.93 4.93l14.14 14.14',
+  check: 'M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3',
+  users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  briefcase: 'M4 7h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+};
+
+function StatIcon({ name }) {
+  const d = STAT_ICONS[name];
+  if (!d) return null;
   return (
-    <div className="ui-telemetry">
-      {items.map(item => {
-        const Tag = item.onClick ? 'button' : 'article';
-        return (
-          <Tag
-            key={item.key}
-            type={item.onClick ? 'button' : undefined}
-            className={`ui-tele-card tone-${item.tone || 'green'} ${item.onClick ? 'is-clickable' : ''} ${item.active ? 'is-active' : ''}`}
-            onClick={item.onClick}
-            aria-pressed={item.onClick ? Boolean(item.active) : undefined}
-          >
-            <span className="ui-tele-top">
-              <span className="ui-tele-label">{item.label}</span>
-              {item.icon && <span className="ui-tele-icon" aria-hidden="true">{item.icon}</span>}
-            </span>
-            <strong className="ui-tele-value"><CountUp value={item.value} /></strong>
-            {item.note && <span className="ui-tele-note">{item.note}</span>}
-          </Tag>
-        );
-      })}
-    </div>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+/**
+ * A summary panel of key figures. Each item: { key, label, value, note, icon
+ * (a STAT_ICONS name), tone, total (shows the value as a share of it),
+ * onClick, active }. A clickable figure filters the list below it.
+ */
+export function StatCards({ items, title = 'Summary', asOf = new Date() }) {
+  return (
+    <section className="ui-telemetry" aria-label={title}>
+      <header className="ui-tele-head">
+        <span className="ui-tele-title">{title}</span>
+        {asOf && <span className="ui-tele-asof">As of {formatDateTime(asOf)}</span>}
+      </header>
+      <div className="ui-tele-grid" style={{ '--cols': items.length }}>
+        {items.map(item => {
+          const Tag = item.onClick ? 'button' : 'div';
+          const share = item.total === undefined ? null
+            : item.total > 0 ? Math.round(((Number(item.value) || 0) / item.total) * 100) : 0;
+          return (
+            <Tag
+              key={item.key}
+              type={item.onClick ? 'button' : undefined}
+              className={`ui-tele-card tone-${item.tone || 'green'} ${item.onClick ? 'is-clickable' : ''} ${item.active ? 'is-active' : ''}`}
+              onClick={item.onClick}
+              aria-pressed={item.onClick ? Boolean(item.active) : undefined}
+              title={item.onClick ? `Show ${item.label.toLowerCase()}` : undefined}
+            >
+              <span className="ui-tele-top">
+                <span className="ui-tele-icon"><StatIcon name={item.icon} /></span>
+                <span className="ui-tele-label" title={item.label}>{item.label}</span>
+              </span>
+              <strong className="ui-tele-value"><CountUp value={item.value} /></strong>
+              <span className="ui-tele-share">
+                <span className="ui-tele-bar"><span style={{ width: `${share === null ? 100 : Math.min(100, share)}%` }} /></span>
+                <span>{share === null ? 'Base total' : `${share}% of total`}</span>
+              </span>
+              {item.note && <span className="ui-tele-note">{item.note}</span>}
+            </Tag>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

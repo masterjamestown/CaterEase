@@ -79,8 +79,15 @@ export default function Notifications() {
   const weekAgo = Date.now() - 7 * 86400000;
   const warnings = items.filter(n => n.kind.startsWith('violation')).length;
   const thisWeek = items.filter(n => new Date(n.created_at).getTime() >= weekAgo).length;
+  const total = items.length;
 
-  const shown = items.filter(n => (filter === 'unread' ? !n.read_at : filter === 'warnings' ? n.kind.startsWith('violation') : true));
+  const isThisWeek = n => new Date(n.created_at).getTime() >= weekAgo;
+  const shown = items.filter(n => {
+    if (filter === 'unread') return !n.read_at;
+    if (filter === 'warnings') return n.kind.startsWith('violation');
+    if (filter === 'week') return isThisWeek(n);
+    return true;
+  });
 
   return (
     <section className="shell section page-enter">
@@ -94,15 +101,15 @@ export default function Notifications() {
 
       {!loading && (
         <StatCards items={[
-          { key: 'all', label: 'All notifications', value: items.length, icon: '🔔', tone: 'green', note: 'Latest 100 shown', onClick: () => setFilter('all'), active: filter === 'all' },
-          { key: 'unread', label: 'Unread', value: unread, icon: '✉', tone: 'gold', note: unread ? 'Waiting for you' : 'All caught up', onClick: () => setFilter('unread'), active: filter === 'unread' },
-          { key: 'warnings', label: 'Account warnings', value: warnings, icon: '⚠', tone: 'clay', note: 'Violations and restrictions', onClick: () => setFilter('warnings'), active: filter === 'warnings' },
-          { key: 'week', label: 'Last 7 days', value: thisWeek, icon: '📅', tone: 'sage', note: 'New this week' },
-        ]} />
+          { key: 'all', label: 'Total notifications', value: total, icon: 'bell', tone: 'green', note: 'Most recent 100 records' },
+          { key: 'unread', label: 'Unread', value: unread, total, icon: 'mail', tone: 'gold', note: unread ? 'Awaiting your attention' : 'No unread notifications' },
+          { key: 'warnings', label: 'Account warnings', value: warnings, total, icon: 'alert', tone: 'clay', note: 'Violations and restrictions' },
+          { key: 'week', label: 'Last 7 days', value: thisWeek, total, icon: 'calendar', tone: 'sage', note: 'Received in the past week' },
+        ]} title="Notification summary" />
       )}
 
       <div className="ui-tabs" role="tablist">
-        {[['all', `All (${items.length})`], ['unread', `Unread (${unread})`], ['warnings', 'Account warnings']].map(([id, label]) => (
+        {[['all', `All (${items.length})`], ['unread', `Unread (${unread})`], ['warnings', `Account warnings (${warnings})`], ['week', `Last 7 days (${thisWeek})`]].map(([id, label]) => (
           <button key={id} role="tab" aria-selected={filter === id} className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>{label}</button>
         ))}
       </div>

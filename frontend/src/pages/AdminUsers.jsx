@@ -127,11 +127,21 @@ export default function AdminUsers() {
 
       {!loading && users.length > 0 && (
         <StatCards items={[
-          { key: 'all', label: 'All accounts', value: users.length, icon: '👥', tone: 'green', note: `${newThisMonth} joined in the last 30 days`, onClick: () => pickRole(''), active: roleFilter === '' },
-          { key: 'customer', label: 'Customers', value: roleCount('customer'), icon: '🧑', tone: 'gold', note: 'Can book events', onClick: () => pickRole('customer'), active: roleFilter === 'customer' },
-          { key: 'staff', label: 'Staff', value: roleCount('staff'), icon: '🧑‍🍳', tone: 'sage', note: 'Handle bookings and reports', onClick: () => pickRole('staff'), active: roleFilter === 'staff' },
-          { key: 'admin', label: 'Admins', value: roleCount('admin'), icon: '🛡', tone: 'lilac', note: 'Full access', onClick: () => pickRole('admin'), active: roleFilter === 'admin' },
-        ]} />
+          { key: 'all', label: 'Total accounts', value: users.length, icon: 'users', tone: 'green', note: `${newThisMonth} registered in the last 30 days` },
+          { key: 'customer', label: 'Customers', value: roleCount('customer'), total: users.length, icon: 'user', tone: 'gold', note: 'May place bookings' },
+          { key: 'staff', label: 'Staff', value: roleCount('staff'), total: users.length, icon: 'briefcase', tone: 'sage', note: 'Manage bookings and reports' },
+          { key: 'admin', label: 'Administrators', value: roleCount('admin'), total: users.length, icon: 'shield', tone: 'lilac', note: 'Full system access' },
+        ]} title="Account summary" />
+      )}
+
+      {!loading && users.length > 0 && (
+        <div className="ui-tabs" role="tablist" aria-label="Filter by role">
+          {[['', 'All', users.length], ['customer', 'Customers', roleCount('customer')], ['staff', 'Staff', roleCount('staff')], ['admin', 'Administrators', roleCount('admin')]].map(([role, label, count]) => (
+            <button key={role || 'all'} type="button" role="tab" aria-selected={roleFilter === role} className={roleFilter === role ? 'is-active' : ''} onClick={() => pickRole(role)}>
+              {label} ({count})
+            </button>
+          ))}
+        </div>
       )}
 
       {loading && <Skeleton variant="rows" count={6} label="Loading users…" />}

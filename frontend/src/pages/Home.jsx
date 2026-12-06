@@ -117,6 +117,9 @@ export default function Home() {
 
   const canBook = !user || user.role === 'customer';
 
+  const rankingIds = list => (list || []).map(p => p.package_id).join(',');
+  const popularRepeatsTopPicks = rankingIds(discovery?.popular) === rankingIds(discovery?.top_picks);
+
   return (
     <div className="ce-page">
       <header className="ce-hero">
@@ -159,6 +162,8 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Popular (all-time) only appears once it differs from Top Picks, so
+            the page never shows the same ranking twice. */}
         {discovery?.featured?.length > 0 && (
           <PackageSection
             id="featured"
@@ -194,7 +199,7 @@ export default function Home() {
           </PackageSection>
         )}
 
-        {discovery?.popular?.length > 0 && (
+        {discovery?.popular?.length > 0 && !popularRepeatsTopPicks && (
           <PackageSection
             id="popular"
             eyebrow="ALL-TIME FAVOURITES"
