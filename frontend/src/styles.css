@@ -1053,52 +1053,6 @@ button {
   transform: translateY(-1px);
 }
 
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 22px 0 18px;
-  color: var(--text-body);
-  font-size: 0.84rem;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background-color: rgba(24, 62, 49, 0.12);
-}
-
-.auth-social-group {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.auth-social-btn {
-  width: 100%;
-  padding: 12px 20px;
-  border-radius: 999px;
-  border: 1px solid rgba(24, 62, 49, 0.15);
-  background-color: #ffffff;
-  color: var(--forest-green);
-  font-family: inherit;
-  font-size: 0.88rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.auth-social-btn:hover {
-  background-color: var(--bg-cream);
-  border-color: var(--warm-gold);
-}
-
 .auth-demo-section {
   display: flex;
   align-items: center;
