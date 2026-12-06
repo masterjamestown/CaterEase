@@ -414,13 +414,20 @@ button {
 }
 
 .ce-btn-gold {
-  background-color: var(--warm-gold);
-  color: var(--forest-green);
-  border-color: var(--warm-gold);
+  background-color: var(--forest-green);
+  color: #ffffff;
+  border-color: var(--forest-green);
 }
 
 .ce-btn-gold:hover {
-  background-color: var(--warm-gold-hover);
+  background-color: var(--forest-dark);
+  border-color: var(--forest-dark);
+}
+
+.ce-btn-gold:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .ce-btn-outline {
@@ -721,7 +728,9 @@ button {
 }
 
 .ce-arrow-btn-gold {
-  background: var(--warm-gold);
+  background: var(--forest-green);
+  border-color: var(--forest-green);
+  color: #ffffff;
 }
 
 .ce-arrow-btn:hover {
@@ -1088,8 +1097,8 @@ button {
 }
 
 .auth-demo-pill:hover {
-  background-color: var(--warm-gold);
-  border-color: var(--warm-gold);
+  background-color: var(--forest-green);
+  border-color: var(--forest-green);
   color: #ffffff;
 }
 
