@@ -61,7 +61,7 @@ php artisan migrate
 
 **Do not skip `php artisan migrate`.** It adds everything `schema.sql` does not have: login tokens, booking contact numbers, featured packages and package guest limits, notifications, account violations, and feedback and reports. Migrations only add tables and columns; they never delete your data.
 
-Optionally, run `database/seed.sql` in MySQL Workbench to add sample packages.
+Optionally, add the sample packages, tiered by guest capacity from 10 to 2,000 guests. Either run `database/seed.sql` in MySQL Workbench, or run `php artisan db:seed --class=PackageSeeder`.
 
 Start the API (keep this terminal open):
 

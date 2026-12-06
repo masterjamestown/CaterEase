@@ -85,6 +85,42 @@ class FeedbackReportController extends Controller
         return ['actions.actor', 'customer', 'assignee', 'booking.package'];
     }
 
+    // ---- Public -----------------------------------------------------------
+
+    /**
+     * Landing-page "What they say?" quotes: real customer feedback rated 4+
+     * stars that an admin has marked resolved. Resolving is the approval step,
+     * so nothing a customer submits appears publicly before an admin reads it.
+     * Customers appear as first name plus last initial only; no email or other
+     * contact details are exposed.
+     */
+    public function testimonials()
+    {
+        $reports = FeedbackReport::with(['customer', 'booking.package'])
+            ->where('category', 'feedback')
+            ->where('rating', '>=', 4)
+            ->where('status', 'resolved')
+            ->orderByDesc('rating')
+            ->orderByDesc('report_id')
+            ->limit(9)
+            ->get();
+
+        return response()->json($reports->map(function (FeedbackReport $r) {
+            $parts = preg_split('/\s+/', trim((string) $r->customer?->full_name), -1, PREG_SPLIT_NO_EMPTY);
+            $author = $parts ? $parts[0] . (count($parts) > 1 ? ' ' . mb_strtoupper(mb_substr(end($parts), 0, 1)) . '.' : '') : 'CaterEase customer';
+
+            return [
+                'report_id' => $r->report_id,
+                'headline' => $r->subject,
+                'review' => $r->message,
+                'rating' => $r->rating,
+                'author' => $author,
+                'package_id' => $r->booking?->package_id,
+                'package_name' => $r->booking?->package?->name,
+            ];
+        })->values());
+    }
+
     // ---- Customer ---------------------------------------------------------
 
     public function store(Request $request)
@@ -187,11 +223,18 @@ class FeedbackReportController extends Controller
         }
 
         $staff = User::where('role', 'staff')->orderBy('full_name')->get(['user_id', 'full_name']);
+        $ratingStats = FeedbackReport::whereNotNull('rating')
+            ->selectRaw('AVG(rating) as average, COUNT(*) as total')
+            ->first();
 
         return response()->json([
             'reports' => $query->limit(300)->get()->map(fn ($r) => $this->format($r, true)),
             'staff' => $staff,
             'counts' => FeedbackReport::select('status', DB::raw('COUNT(*) as total'))->groupBy('status')->pluck('total', 'status'),
+            'rating_summary' => [
+                'average' => $ratingStats && $ratingStats->total > 0 ? round((float) $ratingStats->average, 2) : null,
+                'count' => (int) ($ratingStats->total ?? 0),
+            ],
         ]);
     }
 

@@ -94,6 +94,7 @@ export default function Feedback() {
             <div className="fb-field">
               <span className="fb-label">Your rating</span>
               <Stars value={form.rating} onChange={rating => setForm({ ...form, rating })} />
+              <p className="fb-hint">4- and 5-star feedback may be shown on our homepage after review, with your first name and last initial only.</p>
             </div>
           )}
 

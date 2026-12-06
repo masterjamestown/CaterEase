@@ -19,6 +19,7 @@ Route::get('/health', function () {
 
 Route::get('/packages', [PackageController::class, 'index']);
 Route::get('/packages/discovery', [PackageController::class, 'discovery']);
+Route::get('/testimonials', [FeedbackReportController::class, 'testimonials']);
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 

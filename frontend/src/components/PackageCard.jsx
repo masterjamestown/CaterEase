@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { guestLabel, peso } from '../api';
+import { guestLabel, guestRange, peso } from '../api';
 import { packageImage } from '../packageImages';
 
 export default function PackageCard({ pkg, canBook, badge, meta }) {
@@ -16,7 +16,9 @@ export default function PackageCard({ pkg, canBook, badge, meta }) {
         <div className="ce-package-footer">
           <div>
             <strong className="ce-price">{peso(pkg.price_per_guest)}</strong>
-            <span className="ce-min-guests">per guest · min. {guestLabel(pkg.minimum_guests)}</span>
+            <span className="ce-min-guests">
+              per guest · {pkg.maximum_guests ? guestRange(pkg.minimum_guests, pkg.maximum_guests) : `min. ${guestLabel(pkg.minimum_guests)}`}
+            </span>
           </div>
           {canBook && (
             <Link to={`/book?package=${pkg.package_id}`} className="ce-btn ce-btn-gold ce-btn-sm">Book now ↗</Link>

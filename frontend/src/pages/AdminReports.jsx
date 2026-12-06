@@ -32,6 +32,7 @@ export default function AdminReports() {
   const [reports, setReports] = useState([]);
   const [staff, setStaff] = useState([]);
   const [counts, setCounts] = useState({});
+  const [ratingSummary, setRatingSummary] = useState({ average: null, count: 0 });
   const [filters, setFilters] = useState({ category: '', status: '', from: '', to: '' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -48,6 +49,7 @@ export default function AdminReports() {
       setReports(data.reports);
       setStaff(data.staff);
       setCounts(data.counts || {});
+      setRatingSummary(data.rating_summary || { average: null, count: 0 });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -99,6 +101,14 @@ export default function AdminReports() {
       </div>
 
       <div className="ui-stat-row">
+        <button
+          type="button"
+          className={`ui-stat-chip ${filters.category === 'feedback' ? 'is-active' : ''}`}
+          onClick={() => setFilters(f => ({ ...f, category: f.category === 'feedback' ? '' : 'feedback' }))}
+        >
+          <strong>{ratingSummary.average !== null ? `${Number(ratingSummary.average).toFixed(2)} ★` : '—'}</strong>
+          <span>{ratingSummary.count ? `Avg rating (${ratingSummary.count})` : 'No ratings yet'}</span>
+        </button>
         {STATUSES.map(s => (
           <button key={s} type="button" className={`ui-stat-chip ${filters.status === s ? 'is-active' : ''}`} onClick={() => setFilters(f => ({ ...f, status: f.status === s ? '' : s }))}>
             <strong>{counts[s] || 0}</strong><span>{prettyStatus(s)}</span>
