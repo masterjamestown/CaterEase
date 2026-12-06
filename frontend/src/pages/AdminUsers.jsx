@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Modal } from '../components/ui';
+import { Modal, Skeleton } from '../components/ui';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 import { useAuth } from '../AuthContext';
 
@@ -118,7 +118,7 @@ export default function AdminUsers() {
       {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
 
-      {loading && <div className="empty">Loading users...</div>}
+      {loading && <Skeleton variant="rows" count={6} label="Loading users…" />}
 
       {!loading && users.length > 0 && (
         <div className="admin-table-card">

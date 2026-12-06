@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, manilaToday, peso, prettyStatus } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useScrollIntoView } from '../components/useScrollIntoView';
+import { Skeleton } from '../components/ui';
 
 const statuses = ['pending', 'confirmed', 'in_preparation', 'completed', 'cancelled'];
 const tabs = ['all', ...statuses];
@@ -161,13 +162,13 @@ export default function Staff() {
         </div>
       </div>
 
-      {loading && <div className="empty">Loading requests...</div>}
+      {loading && <Skeleton variant="cards" count={4} label="Loading booking requests…" />}
       {!loading && !error && !bookings.length && <div className="empty">No customer requests have arrived yet.</div>}
       {!loading && !error && bookings.length > 0 && filteredBookings.length === 0 && (
         <div className="empty">No bookings match your current filter.</div>
       )}
 
-      <div className="staff-grid">
+      <div className="staff-grid ui-stagger">
         {currentItems.map(item => (
           <article className="staff-booking-card ui-lift" key={item.booking_id}>
             <div className="staff-card-header">

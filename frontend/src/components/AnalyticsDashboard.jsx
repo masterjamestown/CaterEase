@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, guestLabel, manilaToday, peso, prettyStatus } from '../api';
 import { BarList, TrendChart } from './charts';
-import { Alert, Spinner } from './ui';
+import { Alert, CountUp, Skeleton } from './ui';
 
 const PERIODS = [
   { id: 'daily', label: 'Daily' },
@@ -26,11 +26,11 @@ function Delta({ value, upIsGood = true }) {
   );
 }
 
-function Tile({ label, value, delta, upIsGood, note }) {
+function Tile({ label, value, format, delta, upIsGood, note }) {
   return (
     <article className="an-tile">
       <p className="an-tile-label">{label}</p>
-      <div className="an-tile-value">{value}</div>
+      <div className="an-tile-value">{typeof value === 'number' ? <CountUp value={value} format={format} /> : value}</div>
       {delta !== undefined ? <Delta value={delta} upIsGood={upIsGood} /> : note && <span className="an-delta an-delta-flat">{note}</span>}
     </article>
   );
@@ -99,19 +99,19 @@ export default function AnalyticsDashboard({ endpoint }) {
 
       {period === 'custom' && (!range.from || !range.to) && <p className="an-hint">Choose a start and end date to see the custom range.</p>}
       <Alert>{error}</Alert>
-      {loading && !data && <Spinner label="Loading analytics…" />}
+      {loading && !data && <Skeleton variant="stats" count={6} label="Loading analytics…" />}
 
       {data && (
         <div className={`an-body ${loading ? 'is-refreshing' : ''}`}>
           <div className="an-tiles">
-            <Tile label="Total bookings" value={s.total_bookings.toLocaleString()} delta={c.total_bookings} />
-            {fin && <Tile label="Collected revenue" value={peso(s.revenue)} delta={c.revenue} />}
-            <Tile label="Pending" value={s.pending.toLocaleString()} note="Awaiting review" />
-            <Tile label="Confirmed" value={s.confirmed.toLocaleString()} note={`Plus ${s.in_preparation.toLocaleString()} in preparation`} />
-            <Tile label="Completed" value={s.completed.toLocaleString()} delta={c.completed} />
-            <Tile label="Cancelled" value={s.cancelled.toLocaleString()} delta={c.cancelled} upIsGood={false} />
-            <Tile label="Events in next 7 days" value={s.upcoming_events_7_days.toLocaleString()} note="Pending, confirmed, or in prep" />
-            {fin && <Tile label="Average payment" value={peso(s.average_payment)} note={`${s.paid_transactions} paid transactions`} />}
+            <Tile label="Total bookings" value={Number(s.total_bookings)} delta={c.total_bookings} />
+            {fin && <Tile label="Collected revenue" value={Number(s.revenue)} format={peso} delta={c.revenue} />}
+            <Tile label="Pending" value={Number(s.pending)} note="Awaiting review" />
+            <Tile label="Confirmed" value={Number(s.confirmed)} note={`Plus ${s.in_preparation.toLocaleString()} in preparation`} />
+            <Tile label="Completed" value={Number(s.completed)} delta={c.completed} />
+            <Tile label="Cancelled" value={Number(s.cancelled)} delta={c.cancelled} upIsGood={false} />
+            <Tile label="Events in next 7 days" value={Number(s.upcoming_events_7_days)} note="Pending, confirmed, or in prep" />
+            {fin && <Tile label="Average payment" value={Number(s.average_payment)} format={peso} note={`${s.paid_transactions} paid transactions`} />}
           </div>
 
           <div className={`an-grid ${fin ? '' : 'an-grid-single'}`}>
@@ -163,9 +163,9 @@ export default function AnalyticsDashboard({ endpoint }) {
 
           {fin && data.customers && (
             <div className="an-tiles an-tiles-3">
-              <Tile label="New customers" value={data.customers.new_customers.toLocaleString()} note="Registered in this period" />
-              <Tile label="Active customers" value={data.customers.active_customers.toLocaleString()} note="Made at least one booking" />
-              <Tile label="Repeat customers" value={data.customers.repeat_customers.toLocaleString()} note="Two or more bookings" />
+              <Tile label="New customers" value={Number(data.customers.new_customers)} note="Registered in this period" />
+              <Tile label="Active customers" value={Number(data.customers.active_customers)} note="Made at least one booking" />
+              <Tile label="Repeat customers" value={Number(data.customers.repeat_customers)} note="Two or more bookings" />
             </div>
           )}
         </div>

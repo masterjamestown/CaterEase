@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, guestLabel, peso, prettyStatus } from '../api';
 import AnalyticsDashboard from '../components/AnalyticsDashboard';
 import './AdminOverview.css';
+import { CountUp, Skeleton } from '../components/ui';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const STATUS_ORDER = ['pending', 'confirmed', 'in_preparation', 'completed', 'cancelled'];
@@ -47,7 +48,7 @@ export default function AdminOverview() {
   }, []);
 
   if (loading && !data) {
-    return <section className="ov-page"><div className="ov-loading">Loading dashboard...</div></section>;
+    return <section className="ov-page"><Skeleton variant="stats" count={6} label="Loading dashboard…" /></section>;
   }
 
   if (error) {
@@ -96,16 +97,13 @@ export default function AdminOverview() {
       <div className="ov-stats">
         {STATS.map(stat => {
           const raw = summary[stat.key];
-          const display = stat.format === 'money'
-            ? peso(Number(raw) || 0)
-            : (Number(raw) || 0).toLocaleString();
           return (
             <article className={`ov-stat ${stat.accent}`} key={stat.key}>
               <div className="ov-stat-top">
                 <span className="ov-stat-icon" aria-hidden="true">{stat.icon}</span>
               </div>
               <p className="ov-stat-label">{stat.label}</p>
-              <div className="ov-stat-value">{display}</div>
+              <div className="ov-stat-value"><CountUp value={Number(raw) || 0} format={stat.format === 'money' ? peso : undefined} /></div>
               <p className="ov-stat-note">{stat.note}</p>
             </article>
           );

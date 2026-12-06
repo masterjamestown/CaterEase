@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
-import { Alert, EmptyState, Modal, Spinner, StatusPill } from '../components/ui';
+import { Alert, EmptyState, Modal, Skeleton, StatusPill } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 
 const CATEGORIES = {
@@ -153,7 +153,7 @@ export default function AdminViolations() {
 
       <Alert onClose={() => setError('')}>{!modal && error}</Alert>
       <Alert type="success" onClose={() => setMessage('')}>{message}</Alert>
-      {loading && !violations.length && <Spinner label="Loading violations…" />}
+      {loading && !violations.length && <Skeleton variant="rows" count={4} label="Loading violations…" />}
       {!loading && !violations.length && <EmptyState icon="✓" title="Nothing to show">No violations match this view.</EmptyState>}
 
       {violations.length > 0 && (

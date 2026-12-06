@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
-import { Alert, EmptyState, Modal, Spinner, StatusPill } from '../components/ui';
+import { Alert, EmptyState, Modal, Skeleton, StatusPill } from '../components/ui';
 
 const CATEGORIES = ['feedback', 'complaint', 'booking_issue', 'suggestion'];
 const STATUSES = ['pending', 'under_review', 'in_progress', 'resolved', 'rejected'];
@@ -139,7 +139,7 @@ export default function AdminReports() {
       <Alert onClose={() => setError('')}>{!selected && error}</Alert>
       <Alert type="success" onClose={() => setMessage('')}>{message}</Alert>
 
-      {loading && !reports.length && <Spinner label="Loading reports…" />}
+      {loading && !reports.length && <Skeleton variant="rows" count={5} label="Loading reports…" />}
       {!loading && !reports.length && <EmptyState icon="✉" title="No reports match these filters" />}
 
       {reports.length > 0 && (

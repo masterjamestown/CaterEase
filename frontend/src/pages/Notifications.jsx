@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatDateTime, prettyStatus } from '../api';
 import { announceNotificationsChanged } from '../components/NotificationBell';
-import { Alert, EmptyState, Spinner } from '../components/ui';
+import { Alert, EmptyState, Skeleton } from '../components/ui';
 
 const LEVEL_LABELS = {
   1: 'Level 1 · Warning',
@@ -95,12 +95,12 @@ export default function Notifications() {
       </div>
 
       <Alert onClose={() => setError('')}>{error}</Alert>
-      {loading && <Spinner label="Loading notifications…" />}
+      {loading && <Skeleton variant="rows" count={4} label="Loading notifications…" />}
       {!loading && !shown.length && (
         <EmptyState icon="🔔" title="Nothing here yet">Updates about your bookings, reports, and account will appear here.</EmptyState>
       )}
 
-      <ul className="nc-list">
+      <ul className="nc-list ui-stagger">
         {shown.map(item => (
           <li key={item.id} className={`nc-item ${item.read_at ? '' : 'is-unread'} ${item.kind.startsWith('violation') ? 'is-warning' : ''}`}>
             <button type="button" className="nc-summary" onClick={() => toggle(item)} aria-expanded={expanded === item.id}>
