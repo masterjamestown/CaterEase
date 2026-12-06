@@ -107,7 +107,7 @@ export default function AnalyticsDashboard({ endpoint }) {
             <Tile label="Total bookings" value={s.total_bookings.toLocaleString()} delta={c.total_bookings} />
             {fin && <Tile label="Collected revenue" value={peso(s.revenue)} delta={c.revenue} />}
             <Tile label="Pending" value={s.pending.toLocaleString()} note="Awaiting review" />
-            <Tile label="Confirmed" value={(s.confirmed + s.in_preparation).toLocaleString()} note={`${s.in_preparation} in preparation`} />
+            <Tile label="Confirmed" value={s.confirmed.toLocaleString()} note={`Plus ${s.in_preparation.toLocaleString()} in preparation`} />
             <Tile label="Completed" value={s.completed.toLocaleString()} delta={c.completed} />
             <Tile label="Cancelled" value={s.cancelled.toLocaleString()} delta={c.cancelled} upIsGood={false} />
             <Tile label="Events in next 7 days" value={s.upcoming_events_7_days.toLocaleString()} note="Pending, confirmed, or in prep" />

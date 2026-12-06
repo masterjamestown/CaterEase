@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import PackageCard from '../components/PackageCard';
+import { packageImage } from '../packageImages';
 import { Reveal } from '../components/ui';
 
 const WINDOW_LABELS = { 30: 'Last 30 days', 90: 'Last 90 days', 365: 'Last 12 months' };
@@ -76,14 +77,30 @@ export default function Home() {
     api(`/packages/discovery?window=${pickWindow}`).then(setDiscovery).catch(() => setDiscovery(null));
   }, [pickWindow]);
 
-  const currentTestimonial = TESTIMONIALS[testimonialIndex];
+  const [liveTestimonials, setLiveTestimonials] = useState([]);
+
+  useEffect(() => {
+    api('/testimonials').then(setLiveTestimonials).catch(() => setLiveTestimonials([]));
+  }, []);
+
+  // Real customer feedback (4+ stars) wins; the sample quotes only fill an empty section.
+  const testimonials = liveTestimonials.length
+    ? liveTestimonials.map(t => ({
+        headline: `“${t.headline.replace(/^[“"']+|[”"']+$/g, '')}”`,
+        review: t.review,
+        author: t.package_name ? `${t.author} · ${t.package_name}` : t.author,
+        rating: t.rating,
+        image: packageImage({ package_id: t.package_id ?? t.report_id })
+      }))
+    : TESTIMONIALS;
+  const currentTestimonial = testimonials[testimonialIndex % testimonials.length];
 
   const handlePrevTestimonial = () => {
-    setTestimonialIndex((prev) => (prev === 0 ? TESTIMONIALS.length - 1 : prev - 1));
+    setTestimonialIndex((prev) => (prev === 0 ? testimonials.length - 1 : prev - 1));
   };
 
   const handleNextTestimonial = () => {
-    setTestimonialIndex((prev) => (prev + 1) % TESTIMONIALS.length);
+    setTestimonialIndex((prev) => (prev + 1) % testimonials.length);
   };
 
   const handleInquirySubmit = (e) => {
@@ -259,6 +276,7 @@ export default function Home() {
               <article className="ce-testimonial-card">
                 <div className="ce-testimonial-content">
                   <h3>{currentTestimonial.headline}</h3>
+                  {currentTestimonial.rating && <div aria-label={`${currentTestimonial.rating} out of 5 stars`} style={{ color: 'var(--warm-gold-deep)', letterSpacing: 2 }}>{'★'.repeat(currentTestimonial.rating)}{'☆'.repeat(5 - currentTestimonial.rating)}</div>}
                   <p>{currentTestimonial.review}</p>
                   <div className="ce-testimonial-footer">
                     <strong>{currentTestimonial.author}</strong>

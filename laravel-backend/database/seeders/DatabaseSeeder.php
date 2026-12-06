@@ -28,5 +28,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'test@example.com'],
             User::factory()->make(['full_name' => 'Test User'])->only(['full_name', 'password_hash', 'role'])
         );
+
+        $this->call(PackageSeeder::class);
     }
 }
