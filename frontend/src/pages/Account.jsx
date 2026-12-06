@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
 import { useAuth } from '../AuthContext';
-import { Alert, EmptyState, Spinner, StatusPill } from '../components/ui';
+import { Alert, EmptyState, Skeleton, StatusPill } from '../components/ui';
 import ProfileSettings from '../components/ProfileSettings';
 
 const STATE_COPY = {
@@ -50,7 +50,7 @@ export default function Account() {
     }
   }
 
-  if (loading) return <section className="shell section"><Spinner label="Loading your account…" /></section>;
+  if (loading) return <section className="shell section"><Skeleton variant="stats" count={3} label="Loading your account…" /></section>;
 
   const standing = data?.standing;
   const copy = STATE_COPY[standing?.state || 'good'];

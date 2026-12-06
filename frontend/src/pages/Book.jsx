@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, formatDateTime, guestLabel, guestRange, peso } from '../api';
-import { Alert } from '../components/ui';
+import { Alert, Skeleton } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 
@@ -135,7 +135,7 @@ export default function Book() {
 
       <div className="form-card book-card" style={{ marginTop: '30px' }}>
         {loading ? (
-          <div className="empty">Loading packages...</div>
+          <Skeleton variant="lines" count={5} label="Loading packages…" />
         ) : (
           <form className="form-stack" onSubmit={submit}>
             {error && (

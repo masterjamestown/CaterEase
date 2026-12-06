@@ -20,11 +20,12 @@ import AdminReports from './pages/AdminReports';
 import AdminViolations from './pages/AdminViolations';
 import NotificationBell from './components/NotificationBell';
 import './styles.css';
+import { Skeleton } from './components/ui';
 
 function ProtectedRoute({ roles, children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="shell section empty">Loading account...</div>;
+  if (loading) return <div className="shell section"><Skeleton variant="cards" count={3} label="Loading account…" /></div>;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
-import { Alert, EmptyState, Spinner, StatusPill } from '../components/ui';
+import { Alert, EmptyState, Skeleton, StatusPill } from '../components/ui';
 
 const CATEGORIES = [
   { id: 'feedback', label: 'Feedback & rating', hint: 'Tell us how we did and rate your experience.' },
@@ -126,9 +126,9 @@ export default function Feedback() {
 
         <div className="fb-history">
           <h2>Your submissions</h2>
-          {loading && <Spinner />}
+          {loading && <Skeleton variant="rows" count={3} label="Loading your submissions…" />}
           {!loading && !reports.length && <EmptyState icon="✉" title="No submissions yet">Your feedback and reports will appear here with their status.</EmptyState>}
-          <ul className="fb-list">
+          <ul className="fb-list ui-stagger">
             {reports.map(r => (
               <li key={r.report_id} className="fb-item">
                 <div className="fb-item-head">

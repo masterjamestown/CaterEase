@@ -3,6 +3,7 @@ import { api, guestLabel, guestRange, peso } from '../api';
 import { packageImage } from '../packageImages';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useScrollIntoView } from '../components/useScrollIntoView';
+import { Skeleton } from '../components/ui';
 
 const emptyForm = { name: '', description: '', price_per_guest: '', minimum_guests: '20', maximum_guests: '' };
 
@@ -190,10 +191,10 @@ export default function Admin() {
 
         <div className="admin-list-panel">
           <h2>Existing packages</h2>
-          {loading && <div className="empty">Loading packages...</div>}
+          {loading && <Skeleton variant="cards" count={4} label="Loading packages…" />}
           {!loading && !packages.length && <div className="empty">No packages have been added.</div>}
           
-          <div className="admin-package-grid">
+          <div className="admin-package-grid ui-stagger">
             {currentItems.map(item => (
               <article className="admin-package-card" key={item.package_id}>
                 <div className="admin-package-img-wrapper">

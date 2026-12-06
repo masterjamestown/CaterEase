@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, formatDate, manilaToday, peso, prettyStatus } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Alert, Modal } from '../components/ui';
+import { Alert, Modal, Skeleton } from '../components/ui';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 
 function daysUntil(dateString) {
@@ -159,10 +159,10 @@ export default function MyBookings() {
         <Alert onClose={() => setError('')}>{error}</Alert>
       </div>
 
-      {loading && !bookings.length && <div className="empty">Loading bookings...</div>}
+      {loading && !bookings.length && <Skeleton variant="cards" count={4} label="Loading bookings…" />}
       {!loading && !error && !bookings.length && <div className="empty">No bookings yet. <Link to="/">Explore catering packages</Link> to get started.</div>}
 
-      <div className="booking-grid">
+      <div className="booking-grid ui-stagger">
         {currentItems.map(item => {
           const editable = canEdit(item);
           const cancellable = canCancel(item);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
-import { Alert, EmptyState, Spinner, StatusPill } from '../components/ui';
+import { Alert, EmptyState, Skeleton, StatusPill } from '../components/ui';
 import { ReportHistory } from './AdminReports';
 
 const STAFF_STATUSES = ['under_review', 'in_progress', 'resolved'];
@@ -60,10 +60,10 @@ export default function StaffReports() {
 
       <Alert onClose={() => setError('')}>{error}</Alert>
       <Alert type="success" onClose={() => setMessage('')}>{message}</Alert>
-      {loading && <Spinner label="Loading assigned reports…" />}
+      {loading && <Skeleton variant="cards" count={2} label="Loading assigned reports…" />}
       {!loading && !reports.length && <EmptyState icon="✓" title="No reports assigned to you">When an administrator assigns a report to you, it will appear here.</EmptyState>}
 
-      <div className="sr-grid">
+      <div className="sr-grid ui-stagger">
         {reports.map(r => {
           const closed = r.status === 'resolved' || r.status === 'rejected';
           const draft = drafts[r.report_id] || {};

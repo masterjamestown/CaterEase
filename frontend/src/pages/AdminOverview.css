@@ -43,13 +43,6 @@
   margin-bottom: 22px;
 }
 
-.ov-loading {
-  padding: 50px 0;
-  text-align: center;
-  color: #7c8b7d;
-  font-size: .92rem;
-}
-
 .ov-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

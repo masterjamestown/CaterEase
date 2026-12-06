@@ -24,6 +24,76 @@ export function Spinner({ label = 'Loading…' }) {
   );
 }
 
+/**
+ * Shimmering placeholder shown while data loads, shaped like the content it
+ * stands in for: "cards" (booking/package cards), "rows" (tables and lists),
+ * "stats" (dashboard tiles) or "lines" (short text). Screen readers hear the label.
+ */
+export function Skeleton({ variant = 'cards', count = 3, label = 'Loading…' }) {
+  return (
+    <div className={`ui-skel ui-skel-${variant}`} role="status" aria-live="polite">
+      <span className="ui-sr-only">{label}</span>
+      {Array.from({ length: count }, (_, i) => (
+        <div className="ui-skel-item" key={i} aria-hidden="true">
+          {variant === 'cards' && (<>
+            <span className="ui-skel-bar ui-skel-w30" />
+            <span className="ui-skel-bar ui-skel-title" />
+            <span className="ui-skel-bar ui-skel-w80" />
+            <span className="ui-skel-bar ui-skel-w60" />
+            <span className="ui-skel-bar ui-skel-w40" />
+          </>)}
+          {variant === 'rows' && (<>
+            <span className="ui-skel-dot" />
+            <span className="ui-skel-bar ui-skel-w60" />
+            <span className="ui-skel-bar ui-skel-w20" />
+          </>)}
+          {variant === 'stats' && (<>
+            <span className="ui-skel-bar ui-skel-w40" />
+            <span className="ui-skel-bar ui-skel-title" />
+            <span className="ui-skel-bar ui-skel-w60" />
+          </>)}
+          {variant === 'lines' && <span className="ui-skel-bar ui-skel-w80" />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Shows a number that counts up to `value` when it first appears or changes.
+ * Purely visual: the final text is always exactly format(value).
+ */
+export function CountUp({ value, format = v => Math.round(v).toLocaleString(), duration = 900 }) {
+  const target = Number(value) || 0;
+  const [shown, setShown] = useState(prefersReducedMotion() ? target : 0);
+  const fromRef = useRef(prefersReducedMotion() ? target : 0);
+
+  useEffect(() => {
+    const from = fromRef.current;
+    if (from === target || prefersReducedMotion()) {
+      fromRef.current = target;
+      setShown(target);
+      return undefined;
+    }
+    let frame;
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = t === 1 ? target : from + (target - from) * eased;
+      fromRef.current = next;
+      setShown(next);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target, duration]);
+
+  return <span className="ui-countup">{format(shown === target ? target : shown)}</span>;
+}
+
 export function EmptyState({ icon = '✦', title, children, action }) {
   return (
     <div className="ui-empty">

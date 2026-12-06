@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, formatDateTime } from '../api';
+import { Skeleton } from './ui';
 
 export const NOTIFICATIONS_CHANGED = 'ce:notifications-changed';
 
@@ -94,7 +95,7 @@ export default function NotificationBell({ variant = 'light', allHref = '/notifi
             <strong>Notifications</strong>
             <Link to={allHref} onClick={() => setOpen(false)}>View all</Link>
           </div>
-          {loading && <div className="nb-empty">Loading…</div>}
+          {loading && <div className="nb-skel"><Skeleton variant="lines" count={3} label="Loading notifications…" /></div>}
           {!loading && !items.length && <div className="nb-empty">You're all caught up.</div>}
           {!loading && items.map(item => (
             <button type="button" role="menuitem" key={item.id} className={`nb-item ${item.read_at ? '' : 'is-unread'}`} onClick={() => openItem(item)}>
