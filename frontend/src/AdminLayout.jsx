@@ -35,7 +35,7 @@ function navFor(role) {
   }
   items.push({ section: 'Operations' });
   items.push({ to: '/staff', label: 'Manage Bookings', icon: 'bookings', end: true });
-  if (role === 'staff') items.push({ to: '/staff/reports', label: 'My Reports', icon: 'reports' });
+  if (role === 'staff') items.push({ to: '/staff/reports', label: 'Assigned Reports', icon: 'reports' });
   if (role === 'admin') {
     items.push({ to: '/admin/reports', label: 'Feedback & Reports', icon: 'reports' });
     items.push({ to: '/admin/violations', label: 'Violations', icon: 'shield' });

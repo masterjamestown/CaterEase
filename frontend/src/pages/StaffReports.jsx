@@ -53,7 +53,7 @@ export default function StaffReports() {
       <div className="admin-header">
         <div>
           <span className="ce-eyebrow">ASSIGNED TO YOU</span>
-          <h1 className="admin-title">My <span className="ce-gold-italic">Reports</span></h1>
+          <h1 className="admin-title">Assigned Customer <span className="ce-gold-italic">Reports</span></h1>
         </div>
         <p className="admin-subtitle">Customer reports an administrator assigned to you. Update their progress and leave internal notes.</p>
       </div>
