@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Notifications\InAppNotice;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
@@ -21,27 +22,51 @@ class NotificationController extends Controller
         ];
     }
 
+    /**
+     * The user's notifications meant for their current role. Notices sent while
+     * the user had another role (for example customer booking updates before
+     * being made staff) stay in the database but are not shown.
+     */
+    private function visible($user)
+    {
+        $audience = InAppNotice::audienceFor($user->role);
+
+        return $user->notifications()->where(function ($q) use ($audience) {
+            $q->where('data->audience', $audience)
+                ->orWhere(function ($legacy) use ($audience) {
+                    // Older notices have no audience stamp: decide by their kind.
+                    $legacy->whereNull('data->audience');
+                    if ($audience === InAppNotice::AUDIENCE_CUSTOMER) {
+                        $legacy->whereNotIn('data->kind', InAppNotice::TEAM_KINDS);
+                    } else {
+                        $legacy->whereNotIn('data->kind', InAppNotice::CUSTOMER_KINDS)
+                            ->where('data->kind', 'not like', 'violation%');
+                    }
+                });
+        });
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
         $limit = min(100, max(1, (int) $request->query('limit', 50)));
 
-        $notifications = $user->notifications()->limit($limit)->get();
+        $notifications = $this->visible($user)->limit($limit)->get();
 
         return response()->json([
-            'unread_count' => $user->unreadNotifications()->count(),
+            'unread_count' => $this->visible($user)->whereNull('read_at')->count(),
             'notifications' => $notifications->map(fn ($n) => $this->format($n)),
         ]);
     }
 
     public function unreadCount(Request $request)
     {
-        return response()->json(['unread_count' => $request->user()->unreadNotifications()->count()]);
+        return response()->json(['unread_count' => $this->visible($request->user())->whereNull('read_at')->count()]);
     }
 
     public function markRead(Request $request, string $id)
     {
-        $notification = $request->user()->notifications()->where('id', $id)->first();
+        $notification = $this->visible($request->user())->where('id', $id)->first();
 
         if (!$notification) {
             return response()->json(['error' => 'Notification not found.'], 404);
@@ -54,7 +79,7 @@ class NotificationController extends Controller
 
     public function markAllRead(Request $request)
     {
-        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+        $this->visible($request->user())->whereNull('read_at')->update(['read_at' => now()]);
 
         return response()->json(['message' => 'All notifications marked as read.']);
     }
