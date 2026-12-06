@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\RoleSubtypes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -46,6 +47,13 @@ class User extends Authenticatable
 
     protected static function booted(): void
     {
+        // Keep the admins/staff subtype tables in step with users.role.
+        static::saved(function (User $user) {
+            if ($user->wasRecentlyCreated || $user->wasChanged('role')) {
+                RoleSubtypes::sync($user);
+            }
+        });
+
         static::deleting(function (User $user) {
             $user->tokens()->delete();
             $user->notifications()->delete();

@@ -91,7 +91,10 @@ New accounts are always customers. Register one at `/register`, then make it an 
 ```sql
 USE catering_management;
 UPDATE users SET role = 'admin' WHERE email = 'you@example.com';
+INSERT IGNORE INTO admins (user_id) SELECT user_id FROM users WHERE email = 'you@example.com';
 ```
+
+The second line adds the matching row to the `admins` subtype table. Role changes made in the app keep `admins` and `staff` in step automatically.
 
 Log in again. From **User Accounts**, the admin can now promote other accounts to staff or admin.
 
