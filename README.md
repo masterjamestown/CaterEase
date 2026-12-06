@@ -98,6 +98,27 @@ The second line adds the matching row to the `admins` subtype table. Role change
 
 Log in again. From **User Accounts**, the admin can now promote other accounts to staff or admin.
 
+## Step 5: Give the app its own MySQL account (recommended)
+
+Steps 1–4 use `root`, which can do anything to every database. The running app only needs to read and change rows, so give it an account that can do nothing else (least privilege). In MySQL Workbench, logged in as root, run this with a strong password of your own:
+
+```sql
+CREATE USER 'caterease_app'@'127.0.0.1' IDENTIFIED BY 'ChooseAStrongPassword';
+GRANT SELECT, INSERT, UPDATE, DELETE ON catering_management.* TO 'caterease_app'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
+
+Then, in `laravel-backend/.env`:
+
+```
+DB_USERNAME=caterease_app
+DB_PASSWORD=ChooseAStrongPassword
+```
+
+From the `laravel-backend` folder, run `php artisan config:clear` and restart `php artisan serve`.
+
+This account cannot create, change or drop tables, so `php artisan migrate` will fail with it. To run migrations later, switch `DB_USERNAME` and `DB_PASSWORD` back to root, run `php artisan config:clear`, migrate, then switch back and run `php artisan config:clear` again.
+
 ## Running the automated tests
 
 From the `laravel-backend` folder:
@@ -113,6 +134,7 @@ The tests use a temporary in-memory SQLite database and never touch MySQL. If yo
 | Table | Purpose |
 |---|---|
 | `users` | Customers, staff and admins (the `role` column) |
+| `admins`, `staff` | One row per admin or staff account (subtypes of `users`, kept in sync with `role`) |
 | `packages` | Catering packages, prices, guest limits, visibility and featured flag |
 | `bookings` | Event bookings and their status |
 | `payments` | Online and cash payments, and refunds |
@@ -121,7 +143,7 @@ The tests use a temporary in-memory SQLite database and never touch MySQL. If yo
 | `feedback_reports`, `feedback_report_actions` | Feedback, complaints, booking problems, and their history |
 | `personal_access_tokens` | Login sessions (Laravel Sanctum) |
 
-Laravel also creates its own `migrations`, `sessions`, `cache` and `jobs` tables. The `admins` and `staff` tables from `schema.sql` are legacy and not used by the application; roles are stored in `users.role`.
+Laravel also creates its own `migrations`, `sessions`, `cache` and `jobs` tables. See [`database/ERD.md`](database/ERD.md) for the full diagram, keys and constraints.
 
 ## Project structure
 
