@@ -550,6 +550,12 @@
   .al-sidebar, .al-topbar, .an-filters, .chart-toggle { display: none !important; }
   .al-main { margin-left: 0 !important; }
   .ui-reveal { opacity: 1 !important; transform: none !important; }
+  /* Keep each card whole and keep headings with what follows them */
+  .an-card, .an-tile, .ov-stat, .ov-panel { break-inside: avoid; page-break-inside: avoid; }
+  .an-card-title { break-after: avoid; page-break-after: avoid; }
+  /* Start the all-time snapshot on a fresh page so its heading stays with its cards */
+  .ov-section-head { break-before: page; page-break-before: always; }
+  .an-tiles, .ov-stats { break-before: avoid; }
 }
 
 /* Notification bell: skeleton lines inside the dropdown */

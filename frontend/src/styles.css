@@ -1960,9 +1960,21 @@ button {
     color: #666;
   }
 
+  /* minmax(0, 1fr): long peso values must not widen a column past the page */
   .ov-stats {
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 15px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px;
+  }
+
+  .ov-stat {
+    padding: 18px !important;
+    gap: 10px !important;
+    min-width: 0;
+  }
+
+  .ov-stat-value {
+    font-size: 1.45rem !important;
+    overflow-wrap: anywhere;
   }
 
   .ov-stat, .ov-panel {
@@ -1973,6 +1985,6 @@ button {
   }
 
   .ov-grid {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
   }
 }
