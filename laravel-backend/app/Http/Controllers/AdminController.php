@@ -171,7 +171,9 @@ class AdminController extends Controller
             SELECT status, COUNT(*) AS total
             FROM bookings
             GROUP BY status
-            ORDER BY FIELD(status, 'pending', 'confirmed', 'in_preparation', 'completed', 'cancelled')
+            ORDER BY CASE status
+                WHEN 'pending' THEN 1 WHEN 'confirmed' THEN 2 WHEN 'in_preparation' THEN 3
+                WHEN 'completed' THEN 4 WHEN 'cancelled' THEN 5 ELSE 6 END
         ");
 
         $upcomingEvents = Booking::with(['package', 'customer'])

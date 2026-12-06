@@ -1,20 +1,67 @@
-# CaterEase database: entity-relationship diagram
+# CaterEase database design
 
-Database `catering_management` (MySQL 8.0, InnoDB). Every table uses an
-auto-numbered surrogate primary key. The diagram matches the database after
-`schema.sql` plus all Laravel migrations.
+Database `catering_management` (MySQL 8.0, InnoDB). The design is shown at the three
+levels used in *Modern Database Management* (Hoffer, Ramesh & Topi): conceptual
+(Ch. 2–3), logical/relational (Ch. 4) and physical (Ch. 5). All three match the
+database after `schema.sql` plus all Laravel migrations.
+
+## 1. Conceptual EER diagram
+
+![CaterEase conceptual EER diagram](ERD.svg)
+
+How the diagram follows the book's E-R rules:
+
+- **Entities** are singular nouns in capitals (USER, BOOKING), each with a unique
+  **identifier**, underlined.
+- **Foreign keys are not drawn as attributes.** At the conceptual level an association
+  is shown only as a relationship line, so `bookings.customer_id`, for example,
+  appears as *USER places BOOKING*.
+- **Relationships** are verb phrases, read from the "one" side to the "many" side,
+  each with a **minimum and maximum cardinality** in crow's-foot notation. For
+  example, a USER places zero or more BOOKINGs, and each BOOKING is placed by exactly
+  one USER.
+- **Optional participation** is shown with the circle. A FEEDBACK REPORT may be
+  about one BOOKING or none, and may be assigned to one staff USER or none.
+- **Supertype and subtypes (EER).** ADMIN and STAFF are **disjoint** ("d") subtypes
+  of USER with **partial** specialization (single line: customers have no subtype).
+  The subtype discriminator is `role`.
+- **No multivalued or composite attributes remain.** Every attribute is single-valued,
+  which is the condition for first normal form.
+
+## 2. Relational schema (Ch. 4)
+
+Primary key <ins>underlined</ins>; foreign keys in *italics*, followed by → and the relation they refer to.
+
+- USER (<ins>user_id</ins>, full_name, email, password_hash, role, created_at)
+- ADMIN (<ins>admin_id</ins>, *user_id* → USER)
+- STAFF (<ins>staff_id</ins>, *user_id* → USER, job_title)
+- PACKAGE (<ins>package_id</ins>, name, description, price_per_guest, minimum_guests, maximum_guests, is_active, is_featured, featured_at, created_at)
+- BOOKING (<ins>booking_id</ins>, *customer_id* → USER, *package_id* → PACKAGE, event_date, event_time, guest_count, venue, contact_number, special_requests, quoted_total, status, created_at, updated_at)
+- PAYMENT (<ins>payment_id</ins>, *booking_id* → BOOKING, amount, payment_method, status, paid_at, created_at)
+- FEEDBACK_REPORT (<ins>report_id</ins>, *customer_id* → USER, *booking_id* → BOOKING, category, rating, subject, message, status, *assigned_to* → USER, admin_response, responded_at, created_at, updated_at)
+- REPORT_ACTION (<ins>action_id</ins>, *report_id* → FEEDBACK_REPORT, *user_id* → USER, action, from_status, to_status, note, is_internal, created_at)
+- ACCOUNT_VIOLATION (<ins>violation_id</ins>, *user_id* → USER, category, description, severity, level, source, status, action, action_reason, restriction_expires_at, restriction_lifted_at, lift_reason, *lifted_by* → USER, *reviewed_by* → USER, reviewed_at, notification_id, appeal_message, appeal_status, appeal_submitted_at, appeal_response, appeal_reviewed_at, *appeal_reviewed_by* → USER, created_at, updated_at)
+- NOTIFICATION (<ins>id</ins>, type, notifiable_type, notifiable_id, data, read_at, created_at, updated_at)
+
+Every relation is in **third normal form**. Each non-key attribute depends on the
+whole key (there are no composite keys, so there are no partial dependencies) and
+on nothing but the key (there are no transitive dependencies).
+
+## 3. Physical tables (Ch. 5)
+
+Table names are plural (`users`, `bookings`), following the Laravel convention.
 
 ```mermaid
 erDiagram
     USERS ||--o| ADMINS : "is subtype"
     USERS ||--o| STAFF : "is subtype"
     USERS ||--o{ BOOKINGS : "places (customer)"
-    PACKAGES ||--o{ BOOKINGS : "is booked in"
+    PACKAGES ||--o{ BOOKINGS : "is chosen for"
     BOOKINGS ||--o{ PAYMENTS : "is paid by"
     USERS ||--o{ FEEDBACK_REPORTS : "submits (customer)"
-    BOOKINGS |o--o{ FEEDBACK_REPORTS : "is about"
+    BOOKINGS |o--o{ FEEDBACK_REPORTS : "is subject of"
     USERS |o--o{ FEEDBACK_REPORTS : "is assigned (staff)"
-    FEEDBACK_REPORTS ||--o{ FEEDBACK_REPORT_ACTIONS : "has history"
+    FEEDBACK_REPORTS ||--|{ FEEDBACK_REPORT_ACTIONS : "records"
     USERS ||--o{ FEEDBACK_REPORT_ACTIONS : "performs"
     USERS ||--o{ ACCOUNT_VIOLATIONS : "receives"
     USERS |o--o{ ACCOUNT_VIOLATIONS : "reviews / lifts / reviews appeal (admin)"
