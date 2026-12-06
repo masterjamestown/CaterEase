@@ -6,8 +6,11 @@ use App\Models\AccountViolation;
 use App\Models\FeedbackReport;
 use App\Models\FeedbackReportAction;
 use App\Models\Package;
+use App\Models\PackageMenuItem;
+use App\Services\MenuChoices;
 use App\Models\Booking;
 use App\Models\User;
+use App\Support\Input;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -15,8 +18,90 @@ class AdminController extends Controller
 {
     public function packages()
     {
-        $packages = Package::withCount('bookings')->orderBy('package_id')->get();
+        $packages = Package::with(['menuItems', 'courseChoices'])->withCount('bookings')->orderBy('package_id')->get();
         return response()->json($packages);
+    }
+
+    /**
+     * Validates a package's menu: a list of { course, name } dishes.
+     * Returns rows ready to insert, or an error message.
+     */
+    private function parseMenuItems(mixed $input): array|string
+    {
+        if (!is_array($input) || !array_is_list($input)) {
+            return 'The menu must be a list of dishes.';
+        }
+        if (count($input) > PackageMenuItem::MAX_PER_PACKAGE) {
+            return 'A package can list at most ' . PackageMenuItem::MAX_PER_PACKAGE . ' dishes.';
+        }
+
+        $rows = [];
+        $seen = [];
+        $order = array_fill_keys(PackageMenuItem::COURSES, 0);
+        foreach ($input as $item) {
+            if (!is_array($item)) {
+                return 'Each dish needs a course and a name.';
+            }
+            $course = Input::text($item['course'] ?? null);
+            $name = Input::text($item['name'] ?? null);
+            if ($course === null || !in_array($course, PackageMenuItem::COURSES, true)) {
+                return 'Choose a course (main, side, dessert or drink) for every dish.';
+            }
+            if ($name === null || mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+                return 'Each dish name must be 2 to 120 characters.';
+            }
+            $key = mb_strtolower($name);
+            if (isset($seen[$key])) {
+                return "\"{$name}\" is listed more than once in this menu.";
+            }
+            $seen[$key] = true;
+            $isChoice = filter_var($item['is_choice'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($isChoice === null) {
+                return 'Mark each dish as included or as a customer pick.';
+            }
+            $rows[] = ['course' => $course, 'name' => $name, 'is_choice' => $isChoice, 'sort_order' => $order[$course]++];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Reads menu_items and course_choices together, so the "choose N" counts
+     * always match the dishes marked as customer picks. Returns null when the
+     * request leaves the menu out, ['menu' => rows, 'limits' => counts], or
+     * an error message.
+     */
+    private function parseMenu(Request $request): array|string|null
+    {
+        if (!$request->has('menu_items')) {
+            return null;
+        }
+        $rows = $this->parseMenuItems($request->input('menu_items'));
+        if (is_string($rows)) {
+            return $rows;
+        }
+        $limits = MenuChoices::parseLimits($request->input('course_choices'), $rows);
+        if (is_string($limits)) {
+            return $limits;
+        }
+
+        return ['menu' => $rows, 'limits' => $limits];
+    }
+
+    /**
+     * Replaces the menu. Bookings keep the dishes recorded when they were
+     * made (booking_dishes), so changing a menu never changes a booking.
+     */
+    private function saveMenu(Package $package, array $menu): void
+    {
+        $package->menuItems()->delete();
+        foreach ($menu['menu'] as $row) {
+            $package->menuItems()->create($row);
+        }
+        $package->courseChoices()->delete();
+        foreach ($menu['limits'] as $course => $count) {
+            $package->courseChoices()->create(['course' => $course, 'choose_count' => $count]);
+        }
     }
 
     public function createPackage(Request $request)
@@ -40,18 +125,31 @@ class AdminController extends Controller
             return response()->json(['error' => 'Please enter valid package details.'], 400);
         }
 
+        $menu = $this->parseMenu($request) ?? ['menu' => [], 'limits' => []];
+        if (is_string($menu)) {
+            return response()->json(['error' => $menu], 400);
+        }
+
         if (Package::where('name', $name)->exists()) {
             return response()->json(['error' => 'Package name already exists.'], 409);
         }
 
-        $package = Package::create([
-            'name' => $name,
-            'description' => $description,
-            'price_per_guest' => number_format($price, 2, '.', ''),
-            'minimum_guests' => $minGuests,
-            'maximum_guests' => $maxGuests,
-            'is_active' => 1
-        ]);
+        $isHalal = $request->boolean('is_halal');
+
+        $package = DB::transaction(function () use ($name, $description, $price, $minGuests, $maxGuests, $menu, $isHalal) {
+            $package = Package::create([
+                'name' => $name,
+                'description' => $description,
+                'price_per_guest' => number_format($price, 2, '.', ''),
+                'minimum_guests' => $minGuests,
+                'maximum_guests' => $maxGuests,
+                'is_active' => 1,
+                'is_halal' => $isHalal,
+            ]);
+            $this->saveMenu($package, $menu);
+
+            return $package;
+        });
 
         return response()->json(['package_id' => $package->package_id, 'message' => 'Package created.'], 201);
     }
@@ -82,16 +180,32 @@ class AdminController extends Controller
             return response()->json(['error' => 'Please enter valid package details.'], 400);
         }
 
+        // Leaving menu_items out keeps the current menu; sending a list replaces it.
+        $menu = $this->parseMenu($request);
+        if (is_string($menu)) {
+            return response()->json(['error' => $menu], 400);
+        }
+
         if (Package::where('name', $name)->where('package_id', '!=', $id)->exists()) {
             return response()->json(['error' => 'Another package with this name already exists.'], 409);
         }
 
-        $package->name = $name;
-        $package->description = $description;
-        $package->price_per_guest = number_format($price, 2, '.', '');
-        $package->minimum_guests = $minGuests;
-        $package->maximum_guests = $maxGuests;
-        $package->save();
+        // Leaving is_halal out keeps the current setting.
+        $isHalal = $request->has('is_halal') ? $request->boolean('is_halal') : (bool) $package->is_halal;
+
+        DB::transaction(function () use ($package, $name, $description, $price, $minGuests, $maxGuests, $menu, $isHalal) {
+            $package->name = $name;
+            $package->is_halal = $isHalal;
+            $package->description = $description;
+            $package->price_per_guest = number_format($price, 2, '.', '');
+            $package->minimum_guests = $minGuests;
+            $package->maximum_guests = $maxGuests;
+            $package->save();
+
+            if ($menu !== null) {
+                $this->saveMenu($package, $menu);
+            }
+        });
 
         return response()->json(['message' => 'Package updated successfully.']);
     }
@@ -176,7 +290,7 @@ class AdminController extends Controller
                 WHEN 'completed' THEN 4 WHEN 'cancelled' THEN 5 ELSE 6 END
         ");
 
-        $upcomingEvents = Booking::with(['package', 'customer'])
+        $upcomingEvents = Booking::with(['package', 'customer', 'barangay'])
             ->where('event_date', '>=', date('Y-m-d'))
             ->whereIn('status', ['pending', 'confirmed', 'in_preparation'])
             ->orderBy('event_date', 'asc')
@@ -184,18 +298,17 @@ class AdminController extends Controller
             ->limit(5)
             ->get();
 
-        $recentBookings = Booking::with(['package', 'customer'])
+        $recentBookings = Booking::with(['package', 'customer', 'barangay'])
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
 
         $formatBooking = function($b) {
-            return [
+            return $b->addressFields() + [
                 'booking_id' => $b->booking_id,
                 'event_date' => $b->event_date,
                 'event_time' => substr($b->event_time, 0, 5),
                 'guest_count' => $b->guest_count,
-                'venue' => $b->venue,
                 'special_requests' => $b->special_requests,
                 'quoted_total' => number_format((float)$b->quoted_total, 2, '.', ''),
                 'status' => $b->status,

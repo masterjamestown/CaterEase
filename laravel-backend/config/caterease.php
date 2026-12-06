@@ -15,6 +15,13 @@ return [
     // Default length of a Level 2 temporary booking restriction.
     'temporary_restriction_days' => (int) env('CATEREASE_TEMP_RESTRICTION_DAYS', 3),
 
+    // Where CaterEase delivers. Event addresses pick one of this city's
+    // barangays (the barangays table); the city and region are fixed.
+    'service_area' => [
+        'city' => 'Zamboanga City',
+        'region' => 'Zamboanga Peninsula (Region IX)',
+    ],
+
     // Booking rules (Asia/Manila calendar days).
     'booking' => [
         // Minimum notice: the earliest event date is today + lead_days.

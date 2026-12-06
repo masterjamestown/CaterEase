@@ -13,18 +13,19 @@ class StaffController extends Controller
 {
     private function formatBooking($booking)
     {
-        return [
+        return $booking->addressFields() + [
             'booking_id' => $booking->booking_id,
+            'dishes' => $booking->dishes->map(fn ($d) => ['course' => $d->course, 'name' => $d->name, 'is_choice' => $d->is_choice])->values(),
             'event_date' => $booking->event_date,
             'event_time' => substr($booking->event_time, 0, 5),
             'guest_count' => $booking->guest_count,
-            'venue' => $booking->venue,
             'contact_number' => $booking->contact_number,
             'special_requests' => $booking->special_requests,
             'quoted_total' => number_format((float)$booking->quoted_total, 2, '.', ''),
             'status' => $booking->status,
             'created_at' => $booking->created_at ? $booking->created_at->toDateTimeString() : null,
             'package_name' => $booking->package ? $booking->package->name : null,
+            'package_is_halal' => (bool) $booking->package?->is_halal,
             'full_name' => $booking->customer ? $booking->customer->full_name : null,
             'email' => $booking->customer ? $booking->customer->email : null,
             'payment_status' => $booking->payment ? $booking->payment->status : null,
@@ -34,7 +35,7 @@ class StaffController extends Controller
 
     public function index()
     {
-        $bookings = Booking::with(['package', 'customer', 'payment'])
+        $bookings = Booking::with(['package', 'customer', 'payment', 'barangay', 'dishes'])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('event_date', 'asc')
             ->orderBy('booking_id', 'desc')

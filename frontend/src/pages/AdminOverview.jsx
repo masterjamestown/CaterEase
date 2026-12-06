@@ -158,7 +158,7 @@ export default function AdminOverview() {
                     </div>
                     <div className="ov-event-body">
                       <h3>{event.package_name}</h3>
-                      <p>{event.event_time} · {guestLabel(event.guest_count)} · {event.venue}</p>
+                      <p>{event.event_time} · {guestLabel(event.guest_count)} · {event.full_address || event.venue}</p>
                     </div>
                   </div>
                 );

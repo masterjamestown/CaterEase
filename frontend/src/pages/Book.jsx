@@ -4,6 +4,9 @@ import { api, formatDateTime, guestLabel, guestRange, peso } from '../api';
 import { Alert, Skeleton } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useScrollIntoView } from '../components/useScrollIntoView';
+import { DishPicker, hasChoices, missingPicks } from '../components/PackageMenu';
+import PackageMenu from '../components/PackageMenu';
+import AddressFields from '../components/AddressFields';
 
 export default function Book() {
   const [params] = useSearchParams();
@@ -18,6 +21,10 @@ export default function Book() {
     event_time: '12:00',
     guest_count: '',
     venue: '',
+    barangay_id: '',
+    street_address: '',
+    landmark: '',
+    dish_choices: [],
     contact_number: '',
     special_requests: ''
   });
@@ -69,6 +76,11 @@ export default function Book() {
   async function submit(event) {
     event.preventDefault();
     if (saving || blocked) return;
+    const missing = missingPicks(selected?.menu_items, selected?.course_choices, form.dish_choices);
+    if (missing) {
+      setError(missing);
+      return;
+    }
     const ok = await confirm({
       title: 'Submit this booking request?',
       message: `${selected?.name || 'Package'} for ${guestLabel(form.guest_count)} on ${form.event_date} at ${form.event_time}. Our team will review it before confirming.`,
@@ -90,7 +102,7 @@ export default function Book() {
 
   return (
     <section className="shell section narrow-section">
-      <Link to="/" className="back-link">← Back to packages</Link>
+      <Link to="/packages" className="back-link">← Back to packages</Link>
 
       <div className="page-heading">
         <span className="ce-eyebrow">LET'S MAKE IT HAPPEN</span>
@@ -160,7 +172,7 @@ export default function Book() {
                 required
                 value={form.package_id}
                 onChange={e =>
-                  setForm({ ...form, package_id: e.target.value, guest_count: '' })
+                  setForm({ ...form, package_id: e.target.value, guest_count: '', dish_choices: [] })
                 }
               >
                 <option value="">Select a package</option>
@@ -171,6 +183,27 @@ export default function Book() {
                 ))}
               </select>
             </label>
+
+            {selected && (
+              <div className="book-menu-panel" aria-live="polite">
+                {hasChoices(selected.menu_items, selected.course_choices) ? (
+                  <>
+                    <span>Choose your dishes</span>
+                    <DishPicker
+                      items={selected.menu_items}
+                      choices={selected.course_choices}
+                      value={form.dish_choices}
+                      onChange={dish_choices => setForm(f => ({ ...f, dish_choices }))}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <span>Included in {selected.name}</span>
+                    <PackageMenu items={selected.menu_items} compact />
+                  </>
+                )}
+              </div>
+            )}
 
             <div className="field-pair">
               <label>
@@ -214,17 +247,10 @@ export default function Book() {
               />
             </label>
 
-            <label>
-              Event venue
-              <input
-                required
-                minLength={3}
-                maxLength={255}
-                value={form.venue}
-                onChange={e => setForm({ ...form, venue: e.target.value })}
-                placeholder="Venue / full location"
-              />
-            </label>
+            <AddressFields
+              value={form}
+              onChange={patch => setForm(f => ({ ...f, ...patch }))}
+            />
 
             <label>
               Contact number

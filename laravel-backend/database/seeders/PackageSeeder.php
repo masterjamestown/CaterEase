@@ -47,5 +47,11 @@ class PackageSeeder extends Seeder
                 $package->update(['maximum_guests' => $max]);
             }
         }
+
+        // Packages without a menu yet get their sample dishes.
+        $this->call(PackageMenuSeeder::class);
+
+        // Halal packages (halal dishes only), each with its menu.
+        $this->call(HalalPackageSeeder::class);
     }
 }

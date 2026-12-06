@@ -20,6 +20,13 @@ Route::get('/health', function () {
 Route::get('/packages', [PackageController::class, 'index']);
 Route::get('/packages/discovery', [PackageController::class, 'discovery']);
 Route::get('/testimonials', [FeedbackReportController::class, 'testimonials']);
+// Service area for event addresses (public, like the packages list).
+Route::get('/barangays', function () {
+    return response()->json([
+        'service_area' => config('caterease.service_area'),
+        'barangays' => \App\Models\Barangay::orderBy('name')->get(['barangay_id', 'name']),
+    ]);
+});
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth');
 

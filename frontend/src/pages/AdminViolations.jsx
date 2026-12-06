@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
-import { Alert, EmptyState, Modal, Skeleton, StatusPill } from '../components/ui';
+import { Alert, EmptyState, Modal, Skeleton, StatCards, StatusPill } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
 
 const CATEGORIES = {
@@ -141,11 +141,13 @@ export default function AdminViolations() {
         </div>
       </div>
 
-      <div className="ui-stat-row">
-        <button type="button" className={`ui-stat-chip ${tab === 'suspected' ? 'is-active' : ''}`} onClick={() => setTab('suspected')}><strong>{counts.suspected || 0}</strong><span>Awaiting review</span></button>
-        <button type="button" className={`ui-stat-chip ${tab === 'appeals' ? 'is-active' : ''}`} onClick={() => setTab('appeals')}><strong>{counts.appeals || 0}</strong><span>Pending appeals</span></button>
-        <button type="button" className={`ui-stat-chip ${tab === 'active' ? 'is-active' : ''}`} onClick={() => setTab('active')}><strong>{counts.active || 0}</strong><span>Active restrictions</span></button>
-      </div>
+      <StatCards items={[
+        { key: 'total', label: 'All records', value: counts.total, icon: '🗂', tone: 'green', note: 'Every warning and flag', onClick: () => setTab(''), active: tab === '' },
+        { key: 'suspected', label: 'Awaiting review', value: counts.suspected, icon: '🔍', tone: 'gold', note: 'Flagged automatically', onClick: () => setTab('suspected'), active: tab === 'suspected' },
+        { key: 'appeals', label: 'Pending appeals', value: counts.appeals, icon: '✉', tone: 'lilac', note: 'Customers asking for review', onClick: () => setTab('appeals'), active: tab === 'appeals' },
+        { key: 'active', label: 'Active restrictions', value: counts.active, icon: '⛔', tone: 'clay', note: 'Cannot book right now', onClick: () => setTab('active'), active: tab === 'active' },
+        { key: 'confirmed', label: 'Confirmed', value: counts.confirmed, icon: '✓', tone: 'sage', note: `${counts.dismissed || 0} dismissed`, onClick: () => setTab('confirmed'), active: tab === 'confirmed' },
+      ]} />
 
       <div className="ui-tabs" role="tablist">
         {TABS.map(t => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-active' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}

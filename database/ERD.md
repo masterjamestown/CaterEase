@@ -35,8 +35,12 @@ Primary key <ins>underlined</ins>; foreign keys in *italics*, followed by → an
 - USER (<ins>user_id</ins>, full_name, email, password_hash, role, created_at)
 - ADMIN (<ins>admin_id</ins>, *user_id* → USER)
 - STAFF (<ins>staff_id</ins>, *user_id* → USER, job_title)
-- PACKAGE (<ins>package_id</ins>, name, description, price_per_guest, minimum_guests, maximum_guests, is_active, is_featured, featured_at, created_at)
-- BOOKING (<ins>booking_id</ins>, *customer_id* → USER, *package_id* → PACKAGE, event_date, event_time, guest_count, venue, contact_number, special_requests, quoted_total, status, created_at, updated_at)
+- PACKAGE (<ins>package_id</ins>, name, description, price_per_guest, minimum_guests, maximum_guests, is_active, is_featured, featured_at, is_halal, created_at)
+- MENU_ITEM (<ins>menu_item_id</ins>, *package_id* → PACKAGE, course, name, is_choice, sort_order)
+- COURSE_CHOICE (<ins>course_choice_id</ins>, *package_id* → PACKAGE, course, choose_count)
+- BARANGAY (<ins>barangay_id</ins>, name)
+- BOOKING (<ins>booking_id</ins>, *customer_id* → USER, *package_id* → PACKAGE, event_date, event_time, guest_count, venue, *barangay_id* → BARANGAY, street_address, landmark, contact_number, special_requests, quoted_total, status, created_at, updated_at)
+- BOOKING_DISH (<ins>booking_dish_id</ins>, *booking_id* → BOOKING, course, name, is_choice, sort_order)
 - PAYMENT (<ins>payment_id</ins>, *booking_id* → BOOKING, amount, payment_method, status, paid_at, created_at)
 - FEEDBACK_REPORT (<ins>report_id</ins>, *customer_id* → USER, *booking_id* → BOOKING, category, rating, subject, message, status, *assigned_to* → USER, admin_response, responded_at, created_at, updated_at)
 - REPORT_ACTION (<ins>action_id</ins>, *report_id* → FEEDBACK_REPORT, *user_id* → USER, action, from_status, to_status, note, is_internal, created_at)
@@ -57,6 +61,10 @@ erDiagram
     USERS ||--o| STAFF : "is subtype"
     USERS ||--o{ BOOKINGS : "places (customer)"
     PACKAGES ||--o{ BOOKINGS : "is chosen for"
+    PACKAGES ||--o{ PACKAGE_MENU_ITEMS : "includes"
+    PACKAGES ||--o{ PACKAGE_COURSE_CHOICES : "lets customers choose"
+    BOOKINGS ||--o{ BOOKING_DISHES : "is served"
+    BARANGAYS |o--o{ BOOKINGS : "is the location of"
     BOOKINGS ||--o{ PAYMENTS : "is paid by"
     USERS ||--o{ FEEDBACK_REPORTS : "submits (customer)"
     BOOKINGS |o--o{ FEEDBACK_REPORTS : "is subject of"
@@ -94,7 +102,34 @@ erDiagram
         boolean is_active
         boolean is_featured
         timestamp featured_at
+        boolean is_halal "halal dishes only"
         datetime created_at
+    }
+    PACKAGE_MENU_ITEMS {
+        bigint menu_item_id PK
+        bigint package_id FK
+        varchar course "main | side | dessert | drink"
+        varchar name "unique within its package"
+        boolean is_choice "an option the customer may pick"
+        smallint sort_order
+    }
+    PACKAGE_COURSE_CHOICES {
+        bigint course_choice_id PK
+        bigint package_id FK
+        varchar course "unique within its package"
+        tinyint choose_count ">= 1, fewer than the options"
+    }
+    BOOKING_DISHES {
+        bigint booking_dish_id PK
+        bigint booking_id FK
+        varchar course
+        varchar name "unique within its booking"
+        boolean is_choice "picked by the customer"
+        smallint sort_order
+    }
+    BARANGAYS {
+        bigint barangay_id PK
+        varchar name UK "98 barangays of Zamboanga City"
     }
     BOOKINGS {
         bigint booking_id PK
@@ -103,7 +138,10 @@ erDiagram
         date event_date
         time event_time
         int guest_count "> 0"
-        varchar venue
+        varchar venue "venue name"
+        bigint barangay_id FK "null only for bookings made before addresses"
+        varchar street_address "house/building no. and street"
+        varchar landmark "optional"
         varchar contact_number
         text special_requests
         decimal quoted_total "price when booked"
@@ -200,7 +238,10 @@ deleted along with its user.
 ## Integrity constraints
 
 **Entity integrity.** Every table has a non-null primary key. `users.email`,
-`packages.name`, `admins.user_id` and `staff.user_id` are also unique.
+`packages.name`, `barangays.name`, `admins.user_id` and `staff.user_id` are also unique, and so is
+each dish name within a package (`package_menu_items.package_id` + `name`), each
+course's choice count within a package (`package_course_choices.package_id` + `course`)
+and each dish within a booking (`booking_dishes.booking_id` + `name`).
 
 **Referential integrity.** Every foreign key points to an existing row. On delete:
 
@@ -208,6 +249,10 @@ deleted along with its user.
 |---|---|---|
 | `admins.user_id`, `staff.user_id` | Cascade | A subtype row has no meaning without its user. |
 | `feedback_report_actions.report_id` | Cascade | History belongs to its report. |
+| `package_course_choices.package_id` | Cascade | The choice counts are part of the package's menu. |
+| `booking_dishes.booking_id` | Cascade | The dish list belongs to its booking (bookings themselves are never deleted). |
+| `package_menu_items.package_id` | Cascade | A dish is part of its package's menu. A package with bookings cannot be deleted, so no booked menu is lost. |
+| `bookings.barangay_id` | Restrict | A barangay that is the location of a booking cannot be removed. |
 | All others (bookings, payments, reports, violations) | Restrict | Bookings, payments and reviews are business records and must be kept. The app refuses to delete a user who has any. |
 
 **Domain constraints (CHECK).** Status, role, category, rating, level, payment method,
@@ -219,6 +264,31 @@ database enforces them as well as the application, so a value entered any other 
 
 - **3NF.** Package details are not copied into bookings, and a booking's payment
   status is read from `payments` rather than stored twice.
+- **Menus are a separate table (1NF).** A package's dishes are a repeating group,
+  so instead of a list inside `packages.description` each dish is its own row in
+  `package_menu_items`, one package to many dishes.
+- **Event addresses (3NF).** CaterEase serves Zamboanga City only. A booking stores
+  its barangay's key, the street and an optional landmark. The barangay's name,
+  and the city and region it belongs to, are not stored per booking: the name is
+  in `barangays`, and the city and region are the same for every barangay, so
+  they are application settings (`config/caterease.php`), not columns. The full
+  address shown in the app is composed when read. Bookings made before addresses
+  were structured keep their free-text `venue` and have no barangay, so
+  `barangay_id` and `street_address` allow null in the database; the application
+  requires both for every new or edited booking.
+- **Dish choices.** A package's dishes are either always included or options
+  (`is_choice`). For a course with options, `package_course_choices` says how many
+  the customer picks, e.g. "choose 2 of 4 main courses". The count depends on the
+  package and the course together, so it has its own table rather than being
+  repeated on every dish (which would be a partial dependency).
+- **`packages.is_halal`** marks a halal package: its dishes are all
+  halal (no pork, no lard, no alcohol). It describes the package as a whole, so it
+  is a package attribute, not a property of each dish.
+- **`booking_dishes`** records what each booking will be served (included dishes
+  plus the customer's picks) when it is booked or edited. Like `quoted_total`, it is
+  the agreement at that moment, not a copy of the current menu: an admin can rename
+  or remove dishes later without changing what a customer already booked. So the
+  dish name is stored, not a reference to the menu row.
 - **`bookings.quoted_total`** is the price agreed when the customer booked. It is
   not derived from the current package price, because package prices can change later.
 - **`feedback_reports.customer_id`** is needed because `booking_id` is optional. When

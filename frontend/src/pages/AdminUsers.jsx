@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Modal, Skeleton } from '../components/ui';
+import { Modal, Skeleton, StatCards } from '../components/ui';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 import { useAuth } from '../AuthContext';
 
@@ -17,6 +17,7 @@ export default function AdminUsers() {
   const [tempPassword, setTempPassword] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [roleFilter, setRoleFilter] = useState('');
   const itemsPerPage = 10;
 
   const loadUsers = () => {
@@ -102,8 +103,14 @@ export default function AdminUsers() {
 
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = users.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(users.length / itemsPerPage);
+  const shownUsers = roleFilter ? users.filter(u => u.role === roleFilter) : users;
+  const currentItems = shownUsers.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(shownUsers.length / itemsPerPage);
+
+  const roleCount = role => users.filter(u => u.role === role).length;
+  const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const newThisMonth = users.filter(u => String(u.created_at || '').slice(0, 10) >= monthAgo).length;
+  const pickRole = role => { setRoleFilter(role); setCurrentPage(1); };
 
   return (
     <section className="admin-page-wrapper">
@@ -117,6 +124,15 @@ export default function AdminUsers() {
 
       {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
+
+      {!loading && users.length > 0 && (
+        <StatCards items={[
+          { key: 'all', label: 'All accounts', value: users.length, icon: '👥', tone: 'green', note: `${newThisMonth} joined in the last 30 days`, onClick: () => pickRole(''), active: roleFilter === '' },
+          { key: 'customer', label: 'Customers', value: roleCount('customer'), icon: '🧑', tone: 'gold', note: 'Can book events', onClick: () => pickRole('customer'), active: roleFilter === 'customer' },
+          { key: 'staff', label: 'Staff', value: roleCount('staff'), icon: '🧑‍🍳', tone: 'sage', note: 'Handle bookings and reports', onClick: () => pickRole('staff'), active: roleFilter === 'staff' },
+          { key: 'admin', label: 'Admins', value: roleCount('admin'), icon: '🛡', tone: 'lilac', note: 'Full access', onClick: () => pickRole('admin'), active: roleFilter === 'admin' },
+        ]} />
+      )}
 
       {loading && <Skeleton variant="rows" count={6} label="Loading users…" />}
 

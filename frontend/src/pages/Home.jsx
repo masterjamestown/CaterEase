@@ -58,8 +58,6 @@ const TESTIMONIALS = [
 export default function Home() {
   const { user } = useAuth();
   const [packages, setPackages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [discovery, setDiscovery] = useState(null);
   const [pickWindow, setPickWindow] = useState(90);
 
@@ -70,7 +68,8 @@ export default function Home() {
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
-    api('/packages').then(setPackages).catch(err => setError(err.message)).finally(() => setLoading(false));
+    // Only the count is shown here; the full list is on the Packages page.
+    api('/packages').then(setPackages).catch(() => setPackages([]));
   }, []);
 
   useEffect(() => {
@@ -130,7 +129,7 @@ export default function Home() {
             Explore thoughtfully crafted catering packages, book your celebration, and track every detail in one place.
           </p>
           <div className="ce-hero-actions">
-            <a href="#packages" className="ce-btn ce-btn-gold">Explore packages</a>
+            <Link to="/packages" className="ce-btn ce-btn-gold">Explore packages</Link>
             {canBook && <Link to="/book" className="ce-btn ce-btn-outline">Book Now!</Link>}
           </div>
         </div>
@@ -208,28 +207,21 @@ export default function Home() {
           />
         )}
 
-        <section className="ce-section ce-packages-section" id="packages">
-          <div className="ce-container">
-            <Reveal className="ce-section-header">
+        <section className="ce-section ce-all-packages-cta" id="packages">
+          <Reveal className="ce-container">
+            <div className="ce-all-packages-card">
               <div>
                 <span className="ce-eyebrow">CURATED FOR EVERY CELEBRATION!</span>
                 <h2 className="ce-section-title">Explore All <span className="ce-gold">Packages</span></h2>
+                <p className="ce-section-desc">
+                  {packages.length > 0
+                    ? `Browse all ${packages.length} packages, and search by guest count, budget or your favourite dish.`
+                    : 'Browse every package, and search by guest count, budget or your favourite dish.'}
+                </p>
               </div>
-              <p className="ce-section-desc">From intimate get-togethers to grand gatherings, explore a menu made for your occasion.</p>
-            </Reveal>
-
-            {loading && <div className="ce-skeleton-grid" aria-label="Loading packages">{[0, 1, 2].map(i => <div key={i} className="ce-skeleton-card" />)}</div>}
-            {error && <div className="notice warning">{error}</div>}
-            {!loading && !error && !packages.length && <div className="empty">No packages are available right now. Please check back soon.</div>}
-
-            <div className="ce-packages-grid">
-              {packages.map((pkg, index) => (
-                <Reveal key={pkg.package_id} delay={Math.min(index % 3, 2) * 90}>
-                  <PackageCard pkg={pkg} canBook={canBook} meta={`PACKAGE ${String(index + 1).padStart(2, '0')}`} badge={pkg.is_featured ? '★ Featured' : null} />
-                </Reveal>
-              ))}
+              <Link to="/packages" className="ce-btn ce-btn-gold">See all packages ↗</Link>
             </div>
-          </div>
+          </Reveal>
         </section>
 
         <section className="ce-section ce-chef-section" id="chefs">
@@ -342,7 +334,7 @@ export default function Home() {
               <h4>Quick Links</h4>
               <ul>
                 <li><a href="#gallery">Gallery</a></li>
-                <li><a href="#packages">Packages</a></li>
+                <li><Link to="/packages">Packages</Link></li>
                 <li><a href="#chefs">Our Chefs</a></li>
                 <li><a href="#testimonials">Testimonials</a></li>
               </ul>
@@ -351,7 +343,7 @@ export default function Home() {
               <h4>Customer Support</h4>
               <ul>
                 <li><a href="#inquiry">Contact Us</a></li>
-                <li><a href="#packages">FAQs</a></li>
+                <li><a href="#inquiry">FAQs</a></li>
                 <li><a href="#inquiry">Privacy Policy</a></li>
                 <li><a href="#inquiry">Terms of Service</a></li>
               </ul>

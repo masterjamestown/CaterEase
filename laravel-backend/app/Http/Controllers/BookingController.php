@@ -10,6 +10,7 @@ use App\Services\AccountStanding;
 use App\Services\BookingAllowance;
 use App\Services\BookingNotifier;
 use App\Services\BookingRules;
+use App\Services\MenuChoices;
 use App\Support\Input;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
@@ -20,12 +21,13 @@ class BookingController extends Controller
 {
     private function formatBooking($booking)
     {
-        return [
+        return $booking->addressFields() + [
             'booking_id'       => $booking->booking_id,
+            'package_id'       => $booking->package_id,
+            'dishes'           => $booking->dishes->map(fn ($d) => ['course' => $d->course, 'name' => $d->name, 'is_choice' => $d->is_choice])->values(),
             'event_date'       => $booking->event_date,
             'event_time'       => substr($booking->event_time, 0, 5),
             'guest_count'      => $booking->guest_count,
-            'venue'            => $booking->venue,
             'contact_number'   => $booking->contact_number,
             'special_requests' => $booking->special_requests,
             'quoted_total'     => number_format((float) $booking->quoted_total, 2, '.', ''),
@@ -34,6 +36,7 @@ class BookingController extends Controller
                 ? $booking->created_at->toDateTimeString()
                 : null,
             'package_name'     => $booking->package ? $booking->package->name : null,
+            'package_is_halal' => (bool) $booking->package?->is_halal,
             'full_name'        => $booking->customer ? $booking->customer->full_name : null,
             'email'            => $booking->customer ? $booking->customer->email : null,
             'payment_status'   => $booking->payment ? $booking->payment->status : null,
@@ -55,8 +58,9 @@ class BookingController extends Controller
 
         $details = $checked['data'];
         $userId = $request->user()->user_id;
+        $dishChoices = $request->input('dish_choices');
 
-        $result = DB::transaction(function () use ($userId, $packageId, $details) {
+        $result = DB::transaction(function () use ($userId, $packageId, $details, $dishChoices) {
             // Serialize booking creation per customer so simultaneous requests
             // cannot both pass the duplicate, pending and daily-limit checks.
             User::whereKey($userId)->lockForUpdate()->first();
@@ -79,6 +83,11 @@ class BookingController extends Controller
 
             if ($guestError = BookingRules::packageGuestError($package, $details['guest_count'])) {
                 return ['response' => response()->json(['error' => $guestError], 400)];
+            }
+
+            $menu = MenuChoices::resolve($package, $dishChoices);
+            if (isset($menu['error'])) {
+                return ['response' => response()->json(['error' => $menu['error']], 400)];
             }
 
             $existing = Booking::where('customer_id', $userId)
@@ -119,6 +128,7 @@ class BookingController extends Controller
                 'quoted_total' => BookingRules::quote($package, $details['guest_count'], $details['event_date']),
                 'status' => 'pending',
             ]);
+            MenuChoices::save($booking, $menu['dishes']);
 
             return ['response' => response()->json([
                 'booking_id' => $booking->booking_id,
@@ -180,6 +190,11 @@ class BookingController extends Controller
                 return response()->json(['error' => $guestError], 400);
             }
 
+            $menu = MenuChoices::resolve($package, $input['dish_choices'] ?? null);
+            if (isset($menu['error'])) {
+                return response()->json(['error' => $menu['error']], 400);
+            }
+
             if ($details['event_date'] !== $currentDate) {
                 $clash = Booking::where('customer_id', $userId)
                     ->where('event_date', $details['event_date'])
@@ -194,10 +209,11 @@ class BookingController extends Controller
             $booking->fill($details + [
                 'quoted_total' => BookingRules::quote($package, $details['guest_count'], $details['event_date']),
             ])->save();
+            MenuChoices::save($booking, $menu['dishes']);
 
             return response()->json([
                 'message' => 'Booking updated.',
-                'booking' => $this->formatBooking($booking->fresh(['package', 'customer', 'payment'])),
+                'booking' => $this->formatBooking($booking->fresh(['package', 'customer', 'payment', 'barangay', 'dishes'])),
             ]);
         });
     }
@@ -253,7 +269,7 @@ class BookingController extends Controller
     {
         $userId = $request->user()->user_id;
 
-        $bookings = Booking::with(['package', 'customer', 'payment'])
+        $bookings = Booking::with(['package', 'customer', 'payment', 'barangay', 'dishes'])
             ->where('customer_id', $userId)
             ->orderBy('created_at', 'desc')
             ->get();

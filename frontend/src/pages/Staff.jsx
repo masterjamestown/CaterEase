@@ -4,6 +4,9 @@ import { api, manilaToday, peso, prettyStatus } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 import { Skeleton } from '../components/ui';
+import { AddressText } from '../components/AddressFields';
+import { BookingDishes } from '../components/PackageMenu';
+import { HalalBadge } from '../components/PackageCard';
 
 const statuses = ['pending', 'confirmed', 'in_preparation', 'completed', 'cancelled'];
 const tabs = ['all', ...statuses];
@@ -105,7 +108,8 @@ export default function Staff() {
       item.email.toLowerCase().includes(query) ||
       item.package_name.toLowerCase().includes(query) ||
       String(item.booking_id).includes(query) ||
-      (item.contact_number || '').includes(query);
+      (item.contact_number || '').includes(query) ||
+      (item.full_address || item.venue || '').toLowerCase().includes(query);
       
     return matchesTab && matchesSearch;
   });
@@ -128,37 +132,38 @@ export default function Staff() {
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }}>{message}</div>}
       {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
 
-      <div style={{ marginBottom: '20px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-        {tabs.map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '99px',
-              border: '1px solid rgba(24, 62, 49, 0.15)',
-              background: activeTab === tab ? 'var(--forest-green)' : 'var(--card-white)',
-              color: activeTab === tab ? 'var(--bg-cream)' : 'var(--forest-green)',
-              fontWeight: '600',
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
-          >
-            {tab === 'all' ? 'All Bookings' : prettyStatus(tab)}
-          </button>
-        ))}
-      </div>
-
-      <div className="staff-search-container">
-        <div className="staff-search-wrapper">
-          <span className="staff-search-icon">🔍</span>
+      <div className="ui-toolbar-card">
+        <div className="ui-toolbar-search">
+          <span aria-hidden="true">🔍</span>
           <input
             type="search"
-            placeholder="Search by customer name, email, phone, package, or ID..."
+            aria-label="Search bookings"
+            placeholder="Search by customer, email, phone, package, barangay, or ID..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="staff-search-input"
           />
+        </div>
+        <div className="ui-toolbar-row">
+          <div className="ui-toolbar-pills" role="group" aria-label="Filter by status">
+            {tabs.map(tab => {
+              const count = tab === 'all' ? bookings.length : bookings.filter(b => b.status === tab).length;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  className={activeTab === tab ? 'is-active' : ''}
+                  aria-pressed={activeTab === tab}
+                  onClick={() => setActiveTab(tab)}
+                >
+                  {tab === 'all' ? 'All bookings' : prettyStatus(tab)}
+                  <span className="ui-toolbar-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          <span className="ui-toolbar-result">
+            Showing {filteredBookings.length} of {bookings.length}
+          </span>
         </div>
       </div>
 
@@ -174,7 +179,7 @@ export default function Staff() {
             <div className="staff-card-header">
               <div>
                 <span className="ce-eyebrow">BOOKING #{item.booking_id}</span>
-                <h3 className="staff-package-name">{item.package_name}</h3>
+                <h3 className="staff-package-name">{item.package_name}{item.package_is_halal && <> <HalalBadge inline /></>}</h3>
               </div>
               <span className={`status status-${item.status}`}>{prettyStatus(item.status)}</span>
             </div>
@@ -200,10 +205,16 @@ export default function Staff() {
                 <span className="staff-detail-label">Guests</span>
                 <strong className="staff-detail-value">{item.guest_count}</strong>
               </div>
-              <div className="staff-detail-group">
-                <span className="staff-detail-label">Venue</span>
-                <strong className="staff-detail-value">{item.venue}</strong>
+              <div className="staff-detail-group" style={{ gridColumn: '1 / -1' }}>
+                <span className="staff-detail-label">Event address</span>
+                <strong className="staff-detail-value"><AddressText booking={item} /></strong>
               </div>
+              {item.dishes?.length > 0 && (
+                <div className="staff-detail-group" style={{ gridColumn: '1 / -1' }}>
+                  <span className="staff-detail-label">Menu</span>
+                  <div className="staff-detail-value"><BookingDishes dishes={item.dishes} /></div>
+                </div>
+              )}
               <div className="staff-detail-group" style={{ gridColumn: '1 / -1' }}>
                 <span className="staff-detail-label">Total Estimate</span>
                 <strong className="staff-detail-value staff-price">{peso(item.quoted_total)}</strong>

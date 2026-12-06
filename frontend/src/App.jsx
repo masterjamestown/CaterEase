@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import Home from './pages/Home';
+import Packages from './pages/Packages';
 import AuthForm from './pages/AuthForm';
 import Book from './pages/Book';
 import MyBookings from './pages/MyBookings';
@@ -42,18 +43,6 @@ function Header() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const goPackages = (e) => {
-    e.preventDefault();
-    if (location.pathname === '/') {
-      document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      navigate('/');
-      setTimeout(() => {
-        document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    }
-  };
-
   return (
     <header className="site-header">
       <div className="shell nav-shell">
@@ -62,7 +51,7 @@ function Header() {
         </Link>
         <nav aria-label="Main navigation" className="nav-links">
           <a href="/" onClick={goHome} className={location.pathname === '/' && !location.hash ? 'active' : ''}>Home</a>
-          <a href="/#packages" onClick={goPackages} className={location.hash === '#packages' ? 'active' : ''}>Packages</a>
+          <NavLink to="/packages">Packages</NavLink>
           {user?.role === 'customer' && <NavLink to="/my-bookings">My bookings</NavLink>}
           {user?.role === 'customer' && <NavLink to="/feedback">Feedback</NavLink>}
           {user?.role === 'customer' && <NavLink to="/account">Account</NavLink>}
@@ -102,6 +91,7 @@ export default function App() {
         <Routes>
           <Route element={<PublicLayout />}>
             <Route path="/" element={<Home />} />
+            <Route path="/packages" element={<Packages />} />
             <Route path="/login" element={<AuthForm mode="login" key="login" />} />
             <Route path="/register" element={<AuthForm mode="register" key="register" />} />
             <Route path="/book" element={<ProtectedRoute roles={['customer']}><Book /></ProtectedRoute>} />

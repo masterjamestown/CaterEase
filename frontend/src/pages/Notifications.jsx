@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatDateTime, prettyStatus } from '../api';
 import { announceNotificationsChanged } from '../components/NotificationBell';
-import { Alert, EmptyState, Skeleton } from '../components/ui';
+import { Alert, EmptyState, Skeleton, StatCards } from '../components/ui';
 
 const LEVEL_LABELS = {
   1: 'Level 1 · Warning',
@@ -76,6 +76,10 @@ export default function Notifications() {
     markRead(item).catch(err => setError(err.message));
   }
 
+  const weekAgo = Date.now() - 7 * 86400000;
+  const warnings = items.filter(n => n.kind.startsWith('violation')).length;
+  const thisWeek = items.filter(n => new Date(n.created_at).getTime() >= weekAgo).length;
+
   const shown = items.filter(n => (filter === 'unread' ? !n.read_at : filter === 'warnings' ? n.kind.startsWith('violation') : true));
 
   return (
@@ -87,6 +91,15 @@ export default function Notifications() {
         </div>
         <button type="button" className="ce-btn ce-btn-outline" onClick={markAll} disabled={!unread}>Mark all as read</button>
       </div>
+
+      {!loading && (
+        <StatCards items={[
+          { key: 'all', label: 'All notifications', value: items.length, icon: '🔔', tone: 'green', note: 'Latest 100 shown', onClick: () => setFilter('all'), active: filter === 'all' },
+          { key: 'unread', label: 'Unread', value: unread, icon: '✉', tone: 'gold', note: unread ? 'Waiting for you' : 'All caught up', onClick: () => setFilter('unread'), active: filter === 'unread' },
+          { key: 'warnings', label: 'Account warnings', value: warnings, icon: '⚠', tone: 'clay', note: 'Violations and restrictions', onClick: () => setFilter('warnings'), active: filter === 'warnings' },
+          { key: 'week', label: 'Last 7 days', value: thisWeek, icon: '📅', tone: 'sage', note: 'New this week' },
+        ]} />
+      )}
 
       <div className="ui-tabs" role="tablist">
         {[['all', `All (${items.length})`], ['unread', `Unread (${unread})`], ['warnings', 'Account warnings']].map(([id, label]) => (

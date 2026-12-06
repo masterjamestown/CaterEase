@@ -94,6 +94,37 @@ export function CountUp({ value, format = v => Math.round(v).toLocaleString(), d
   return <span className="ui-countup">{format(shown === target ? target : shown)}</span>;
 }
 
+/**
+ * A row of summary cards ("telemetry") for a page.
+ * items: [{ key, label, value, note?, icon?, tone?, onClick?, active? }].
+ * A card with onClick is a button (e.g. to filter the list below it).
+ */
+export function StatCards({ items }) {
+  return (
+    <div className="ui-telemetry">
+      {items.map(item => {
+        const Tag = item.onClick ? 'button' : 'article';
+        return (
+          <Tag
+            key={item.key}
+            type={item.onClick ? 'button' : undefined}
+            className={`ui-tele-card tone-${item.tone || 'green'} ${item.onClick ? 'is-clickable' : ''} ${item.active ? 'is-active' : ''}`}
+            onClick={item.onClick}
+            aria-pressed={item.onClick ? Boolean(item.active) : undefined}
+          >
+            <span className="ui-tele-top">
+              <span className="ui-tele-label">{item.label}</span>
+              {item.icon && <span className="ui-tele-icon" aria-hidden="true">{item.icon}</span>}
+            </span>
+            <strong className="ui-tele-value"><CountUp value={item.value} /></strong>
+            {item.note && <span className="ui-tele-note">{item.note}</span>}
+          </Tag>
+        );
+      })}
+    </div>
+  );
+}
+
 export function EmptyState({ icon = '✦', title, children, action }) {
   return (
     <div className="ui-empty">

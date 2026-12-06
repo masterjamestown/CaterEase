@@ -4,8 +4,22 @@ import { packageImage } from '../packageImages';
 import { useConfirm } from '../components/ConfirmDialog';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 import { Skeleton } from '../components/ui';
+import { COURSES } from '../components/PackageMenu';
+import { HalalBadge } from '../components/PackageCard';
+import PackageFilterBar, { emptyPackageFilters, filterPackages } from '../components/PackageFilters';
 
-const emptyForm = { name: '', description: '', price_per_guest: '', minimum_guests: '20', maximum_guests: '' };
+const emptyForm = { name: '', description: '', price_per_guest: '', minimum_guests: '20', maximum_guests: '', is_halal: false, menu_items: [], course_choices: {} };
+const MAX_DISHES = 40;
+
+let dishKey = 0;
+const newDish = (course = 'main', name = '', is_choice = false) => ({ key: ++dishKey, course, name, is_choice });
+
+/** Courses with dishes marked as customer picks, and how many options each has. */
+function choiceCourses(menuItems) {
+  return COURSES
+    .map(course => ({ ...course, options: menuItems.filter(d => d.course === course.key && d.is_choice && d.name.trim()).length }))
+    .filter(course => course.options > 0);
+}
 
 export default function Admin() {
   const confirm = useConfirm();
@@ -19,7 +33,8 @@ export default function Admin() {
   const errorRef = useScrollIntoView(error);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 6;
+  const itemsPerPage = 4;
+  const [filters, setFilters] = useState(emptyPackageFilters);
 
   const load = useCallback(async () => { 
     try { 
@@ -40,7 +55,10 @@ export default function Admin() {
       description: item.description,
       price_per_guest: item.price_per_guest,
       minimum_guests: item.minimum_guests,
-      maximum_guests: item.maximum_guests ?? ''
+      maximum_guests: item.maximum_guests ?? '',
+      is_halal: Boolean(item.is_halal),
+      menu_items: (item.menu_items || []).map(dish => newDish(dish.course, dish.name, Boolean(dish.is_choice))),
+      course_choices: Object.fromEntries((item.course_choices || []).map(c => [c.course, String(c.choose_count)])),
     });
     setError('');
     setMessage('');
@@ -52,6 +70,21 @@ export default function Admin() {
     setForm(emptyForm);
     setError('');
     setMessage('');
+  }
+
+  function updateDish(key, changes) {
+    setForm(f => ({ ...f, menu_items: f.menu_items.map(dish => (dish.key === key ? { ...dish, ...changes } : dish)) }));
+  }
+
+  function addDish() {
+    setForm(f => {
+      const last = f.menu_items[f.menu_items.length - 1];
+      return { ...f, menu_items: [...f.menu_items, newDish(last ? last.course : 'main')] };
+    });
+  }
+
+  function removeDish(key) {
+    setForm(f => ({ ...f, menu_items: f.menu_items.filter(dish => dish.key !== key) }));
   }
 
   async function submitForm(event) {
@@ -67,12 +100,23 @@ export default function Admin() {
     setError('');
     setMessage('');
     
+    // Rows left blank are skipped rather than rejected.
+    const payload = {
+      ...form,
+      menu_items: form.menu_items
+        .filter(dish => dish.name.trim())
+        .map(dish => ({ course: dish.course, name: dish.name.trim(), is_choice: dish.is_choice })),
+      course_choices: Object.fromEntries(
+        choiceCourses(form.menu_items).map(course => [course.key, Number(form.course_choices[course.key] || 0)])
+      ),
+    };
+
     try {
       if (editingId) {
-        await api(`/admin/packages/${editingId}`, { method: 'PUT', body: JSON.stringify(form) });
+        await api(`/admin/packages/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
         setMessage('Package updated successfully.');
       } else {
-        await api('/admin/packages', { method: 'POST', body: JSON.stringify(form) });
+        await api('/admin/packages', { method: 'POST', body: JSON.stringify(payload) });
         setMessage('New catering package created.');
       }
       setForm(emptyForm);
@@ -131,8 +175,9 @@ export default function Admin() {
 
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = packages.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(packages.length / itemsPerPage);
+  const shownPackages = filterPackages(packages, filters);
+  const currentItems = shownPackages.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(shownPackages.length / itemsPerPage);
 
   return (
     <section className="admin-page-wrapper">
@@ -175,7 +220,60 @@ export default function Admin() {
               Maximum guests <span className="optional">(optional; leave blank for no package limit)</span>
               <input type="number" min={form.minimum_guests || 1} step="1" value={form.maximum_guests} onChange={e => setForm({ ...form, maximum_guests: e.target.value })} />
             </label>
-            
+            <label className="admin-halal-toggle">
+              <input type="checkbox" checked={form.is_halal} onChange={e => setForm({ ...form, is_halal: e.target.checked })} />
+              <span>
+                <strong>Halal</strong>
+                <small>Tick only if every dish is halal: no pork, no lard and no alcohol. Customers can filter for these packages.</small>
+              </span>
+            </label>
+
+            <div className="admin-menu-editor">
+              <div className="admin-menu-editor-head">
+                <span>Menu</span>
+                <span className="optional">{form.menu_items.length}/{MAX_DISHES} dishes</span>
+              </div>
+              {form.menu_items.length === 0 && (
+                <p className="optional" style={{ margin: 0 }}>No dishes yet. Add the food this package includes so customers know what they get.</p>
+              )}
+              {form.menu_items.map((dish, index) => (
+                <div className="admin-menu-row" key={dish.key}>
+                  <select aria-label={`Course for dish ${index + 1}`} value={dish.course} onChange={e => updateDish(dish.key, { course: e.target.value })}>
+                    {COURSES.map(course => <option key={course.key} value={course.key}>{course.short}</option>)}
+                  </select>
+                  <input aria-label={`Dish ${index + 1}`} maxLength={120} value={dish.name} onChange={e => updateDish(dish.key, { name: e.target.value })} placeholder="e.g. Lechon Kawali" />
+                  <label className={`admin-menu-pick ${dish.is_choice ? 'is-on' : ''}`} title="Customers choose from the dishes marked Pick">
+                    <input type="checkbox" checked={dish.is_choice} onChange={e => updateDish(dish.key, { is_choice: e.target.checked })} />
+                    Pick
+                  </label>
+                  <button type="button" className="admin-menu-remove" aria-label={`Remove ${dish.name || `dish ${index + 1}`}`} onClick={() => removeDish(dish.key)}>×</button>
+                </div>
+              ))}
+              {choiceCourses(form.menu_items).map(course => (
+                <label className="admin-menu-choose" key={course.key}>
+                  <span>{course.label}: customers choose</span>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    max={Math.max(1, course.options - 1)}
+                    step="1"
+                    value={form.course_choices[course.key] ?? ''}
+                    onChange={e => setForm(f => ({ ...f, course_choices: { ...f.course_choices, [course.key]: e.target.value } }))}
+                  />
+                  <span>of the {course.options} marked Pick</span>
+                </label>
+              ))}
+              {form.menu_items.some(d => d.is_choice) && (
+                <p className="optional" style={{ margin: 0 }}>Dishes not marked Pick are always included.</p>
+              )}
+              {form.menu_items.length < MAX_DISHES && (
+                <button type="button" className="ce-btn ce-btn-outline admin-menu-add" style={{ padding: '8px 14px', fontSize: '0.8rem' }} onClick={addDish}>
+                  + Add dish
+                </button>
+              )}
+            </div>
+
             <div style={{ display: 'flex', gap: '10px' }}>
               <button className="ce-btn ce-btn-gold" style={{ flex: 1 }} type="submit" disabled={saving}>
                 {saving ? 'Saving...' : editingId ? 'Update package ✓' : 'Add package ↗'}
@@ -191,8 +289,19 @@ export default function Admin() {
 
         <div className="admin-list-panel">
           <h2>Existing packages</h2>
+          {!loading && packages.length > 0 && (
+            <PackageFilterBar
+              admin
+              compact
+              filters={filters}
+              onChange={next => { setFilters(next); setCurrentPage(1); }}
+              shown={shownPackages.length}
+              total={packages.length}
+            />
+          )}
           {loading && <Skeleton variant="cards" count={4} label="Loading packages…" />}
           {!loading && !packages.length && <div className="empty">No packages have been added.</div>}
+          {!loading && packages.length > 0 && !shownPackages.length && <div className="empty">No packages match these filters.</div>}
           
           <div className="admin-package-grid ui-stagger">
             {currentItems.map(item => (
@@ -200,6 +309,7 @@ export default function Admin() {
                 <div className="admin-package-img-wrapper">
                   <img src={packageImage(item)} alt={item.name} loading="lazy" />
                   {item.is_featured && <span className="admin-package-badge featured">★ Featured</span>}
+                  {item.is_halal && <HalalBadge />}
                   <span className={`admin-package-badge ${item.is_active ? 'active' : 'hidden'}`}>
                     {item.is_active ? 'Available' : 'Hidden'}
                   </span>
@@ -208,6 +318,11 @@ export default function Admin() {
                   <span className="ce-eyebrow" style={{ marginBottom: '5px' }}>#{item.package_id}</span>
                   <h3>{item.name}</h3>
                   <p>{item.description}</p>
+                  <span className="admin-package-dishes">
+                    {item.menu_items?.length
+                      ? `${item.menu_items.length} ${item.menu_items.length === 1 ? 'dish' : 'dishes'} on the menu`
+                      : 'No menu yet'}
+                  </span>
                   <div className="admin-package-footer" style={{ flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                       <strong>{peso(item.price_per_guest)}</strong>

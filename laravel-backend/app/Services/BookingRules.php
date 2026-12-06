@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Barangay;
 use App\Models\Package;
 use App\Support\Input;
 use Illuminate\Support\Carbon;
@@ -126,13 +127,46 @@ class BookingRules
             return ['error' => 'Bookings are limited to ' . number_format(self::config('max_guests')) . ' guests. Contact us for larger events.'];
         }
 
-        return ['data' => [
+        $address = self::validateAddress($input);
+        if (isset($address['error'])) {
+            return $address;
+        }
+
+        return ['data' => $address['data'] + [
             'guest_count' => $guestCount,
             'event_date' => $eventDate,
             'event_time' => $eventTime . ':00',
             'venue' => $venue,
             'contact_number' => $phone,
             'special_requests' => $requests ?: null,
+        ]];
+    }
+
+    /**
+     * The event address inside the service area: a barangay of the city (by
+     * key), the house/building and street, and an optional landmark.
+     */
+    private static function validateAddress(array $input): array
+    {
+        $barangayId = Input::positiveInt($input['barangay_id'] ?? null);
+        if ($barangayId === null || !Barangay::whereKey($barangayId)->exists()) {
+            return ['error' => 'Choose the barangay in ' . config('caterease.service_area.city') . ' where the event will be held.'];
+        }
+
+        $street = self::text($input, 'street_address');
+        if ($street === null || mb_strlen($street) < 3 || mb_strlen($street) > 255) {
+            return ['error' => 'Enter the house or building number and street (3 to 255 characters).'];
+        }
+
+        $landmark = self::text($input, 'landmark');
+        if ($landmark !== null && mb_strlen($landmark) > 255) {
+            return ['error' => 'Keep the landmark under 255 characters.'];
+        }
+
+        return ['data' => [
+            'barangay_id' => $barangayId,
+            'street_address' => $street,
+            'landmark' => $landmark ?: null,
         ]];
     }
 
@@ -173,6 +207,7 @@ class BookingRules
             'latest_time' => self::config('latest_time'),
             'max_guests' => self::config('max_guests'),
             'cancellation_cutoff_days' => self::config('cancellation_cutoff_days'),
+            'service_area' => config('caterease.service_area'),
         ];
     }
 }
