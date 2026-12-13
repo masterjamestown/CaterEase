@@ -56,6 +56,29 @@ export default function AdminUsers() {
     }
   }
 
+  async function setStatus(user, status) {
+    const deactivating = status === 'deactivated';
+    if (!(await confirm(deactivating
+      ? { title: `Deactivate ${user.full_name}?`, message: 'They will be signed out and cannot log in until you reactivate the account. Their bookings and history are kept.', confirmLabel: 'Deactivate', tone: 'danger' }
+      : { title: `Reactivate ${user.full_name}?`, message: 'They will be able to log in again.', confirmLabel: 'Reactivate' }
+    ))) return;
+    setBusy(user.user_id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await api(`/admin/users/${user.user_id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setMessage(res.message);
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function deleteUser(id) {
     if (!(await confirm({ title: 'Delete this user?', message: 'This permanently deletes the account and cannot be undone.', confirmLabel: 'Delete user', tone: 'danger' }))) return;
     setBusy(id);
@@ -109,6 +132,7 @@ export default function AdminUsers() {
   const currentItems = shownUsers.slice(indexOfFirstItem, indexOfLastItem);
 
   const roleCount = role => users.filter(u => u.role === role).length;
+  const deactivatedCount = users.filter(u => u.status === 'deactivated').length;
   const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const newThisMonth = users.filter(u => String(u.created_at || '').slice(0, 10) >= monthAgo).length;
   const pickRole = role => { setRoleFilter(role); setCurrentPage(1); };
@@ -120,7 +144,7 @@ export default function AdminUsers() {
           <span className="ce-eyebrow">ADMINISTRATOR</span>
           <h1 className="admin-title">User <span className="ce-gold-italic">Accounts</span></h1>
         </div>
-        <p className="admin-subtitle">Manage system access and promote customers to staff or admin roles.</p>
+        <p className="admin-subtitle">Manage system access, deactivate or reactivate accounts, and promote customers to staff or admin roles.</p>
       </div>
 
       {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: 'var(--danger)', backgroundColor: 'var(--danger-tint)', color: 'var(--danger)', marginBottom: '20px' }} role="alert">{error}</div>}
@@ -128,7 +152,7 @@ export default function AdminUsers() {
 
       {!loading && users.length > 0 && (
         <StatCards items={[
-          { key: 'all', label: 'Total accounts', value: users.length, icon: 'users', tone: 'green', note: `${newThisMonth} registered in the last 30 days` },
+          { key: 'all', label: 'Total accounts', value: users.length, icon: 'users', tone: 'green', note: `${newThisMonth} registered in the last 30 days${deactivatedCount ? ` · ${deactivatedCount} deactivated` : ''}` },
           { key: 'customer', label: 'Customers', value: roleCount('customer'), total: users.length, icon: 'user', tone: 'gold', note: 'May place bookings' },
           { key: 'staff', label: 'Staff', value: roleCount('staff'), total: users.length, icon: 'briefcase', tone: 'sage', note: 'Manage bookings and reports' },
           { key: 'admin', label: 'Administrators', value: roleCount('admin'), total: users.length, icon: 'shield', tone: 'lilac', note: 'Full system access' },
@@ -155,6 +179,7 @@ export default function AdminUsers() {
                 <th>User Info</th>
                 <th>Joined</th>
                 <th>Role</th>
+                <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
@@ -177,10 +202,17 @@ export default function AdminUsers() {
                     <span className={`role-pill role-${user.role}`}>
                       {user.role}
                     </span>
-                    {user.account_status && user.account_status !== 'active' && (
+                    {(user.account_status === 'suspended' || user.account_status === 'restricted') && (
                       <span className={`ui-pill ui-pill-${user.account_status === 'suspended' ? 'rejected' : 'restricted'}`} style={{ marginLeft: 6 }}>
                         {user.account_status}
                       </span>
+                    )}
+                  </td>
+                  <td>
+                    {user.status === 'deactivated' ? (
+                      <span className="ui-pill ui-pill-rejected" title={user.deactivated_at ? `Deactivated ${user.deactivated_at}` : undefined}>Deactivated</span>
+                    ) : (
+                      <span className="ui-pill ui-pill-resolved">Active</span>
                     )}
                   </td>
                   <td>
@@ -204,6 +236,17 @@ export default function AdminUsers() {
                           title="Create a temporary password for this user"
                         >
                           Reset password
+                        </button>
+                      )}
+                      {user.role !== 'admin' && user.user_id !== me?.user_id && (
+                        <button
+                          type="button"
+                          onClick={() => setStatus(user, user.status === 'deactivated' ? 'active' : 'deactivated')}
+                          disabled={busy === user.user_id}
+                          className="premium-reset-btn"
+                          title={user.status === 'deactivated' ? 'Allow this user to log in again' : 'Block this user from logging in, keeping their records'}
+                        >
+                          {user.status === 'deactivated' ? 'Reactivate' : 'Deactivate'}
                         </button>
                       )}
                       {user.role !== 'admin' && (
