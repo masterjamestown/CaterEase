@@ -132,7 +132,7 @@ class BookingController extends Controller
             ]);
             MenuChoices::save($booking, $menu['dishes']);
 
-            return ['response' => response()->json([
+            return ['created' => $booking, 'response' => response()->json([
                 'booking_id' => $booking->booking_id,
                 'status' => 'pending',
                 'allowance' => BookingAllowance::forCustomer($userId),
@@ -141,6 +141,10 @@ class BookingController extends Controller
 
         if (isset($result['detect'])) {
             $this->detectAbuse($userId, $result['detect']);
+        }
+
+        if (isset($result['created'])) {
+            $this->detectSecondAccount($result['created']);
         }
 
         return $result['response'];
@@ -258,7 +262,7 @@ class BookingController extends Controller
                 AccountStanding::recordAutomated(
                     $userId,
                     'excessive_attempts',
-                    "Made {$attempts} booking attempts today after reaching the daily limit of " . BookingAllowance::DAILY_LIMIT . ' bookings.'
+                    "Made {$attempts} booking attempts today after reaching the daily limit of " . BookingAllowance::dailyLimit($userId) . ' bookings.'
                 );
             }
             return;
@@ -273,6 +277,49 @@ class BookingController extends Controller
                 "Submitted {$attempts} booking requests for dates already booked within {$window} minutes."
             );
         }
+    }
+
+    /**
+     * One person could get around the per-date limit with a second account.
+     * When a new booking shares its event date AND its contact number or exact
+     * street address (same barangay) with another customer's active booking,
+     * record a suspected Level 1 notice so an admin can review it. The booking
+     * itself goes through: families and offices can share a phone or an
+     * address, so only an admin decides whether it is abuse.
+     */
+    private function detectSecondAccount(Booking $booking): void
+    {
+        $digits = fn ($v) => preg_replace('/\D+/', '', (string) $v);
+        $street = fn ($v) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $v)));
+
+        $match = Booking::where('event_date', $booking->event_date)
+            ->where('customer_id', '!=', $booking->customer_id)
+            ->where('status', '!=', 'cancelled')
+            ->get(['booking_id', 'customer_id', 'contact_number', 'barangay_id', 'street_address'])
+            ->first(function ($other) use ($booking, $digits, $street) {
+                $samePhone = $digits($booking->contact_number) !== ''
+                    && $digits($other->contact_number) === $digits($booking->contact_number);
+                $sameAddress = $booking->barangay_id !== null
+                    && $other->barangay_id === $booking->barangay_id
+                    && $street($booking->street_address) !== ''
+                    && $street($other->street_address) === $street($booking->street_address);
+
+                return $samePhone || $sameAddress;
+            });
+
+        if (!$match) {
+            return;
+        }
+
+        $date = Carbon::parse($booking->event_date)->format('Y-m-d');
+        $shared = $digits($match->contact_number) === $digits($booking->contact_number) ? 'contact number' : 'event address';
+
+        AccountStanding::recordAutomated(
+            $booking->customer_id,
+            'booking_abuse',
+            "Booking #{$booking->booking_id} for {$date} uses the same {$shared} as booking #{$match->booking_id}"
+                . " by another account (user #{$match->customer_id}). Possible second account; review before confirming."
+        );
     }
 
     public function mine(Request $request)
