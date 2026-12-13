@@ -32,7 +32,7 @@ How the diagram follows the book's E-R rules:
 
 Primary key <ins>underlined</ins>; foreign keys in *italics*, followed by → and the relation they refer to.
 
-- USER (<ins>user_id</ins>, full_name, email, password_hash, role, created_at)
+- USER (<ins>user_id</ins>, full_name, email, password_hash, role, status, deactivated_at, *deactivated_by* → USER, created_at)
 - ADMIN (<ins>admin_id</ins>, *user_id* → USER)
 - STAFF (<ins>staff_id</ins>, *user_id* → USER, job_title)
 - PACKAGE (<ins>package_id</ins>, name, description, price_per_guest, minimum_guests, maximum_guests, is_active, is_featured, featured_at, is_halal, created_at)
@@ -197,7 +197,7 @@ erDiagram
         tinyint level "1-4"
         varchar source "automated | admin"
         varchar status "suspected | confirmed | dismissed"
-        varchar action "none | warning | restriction | suspension"
+        varchar action "none | warning | temporary_restriction | extended_restriction | suspension"
         text action_reason
         datetime restriction_expires_at
         datetime restriction_lifted_at

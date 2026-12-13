@@ -365,6 +365,31 @@ class BookingLimitAndStandingTest extends TestCase
         ])->assertStatus(200)->assertJsonPath('violation.status', 'dismissed');
     }
 
+    public function test_dismissing_an_appealed_violation_accepts_the_appeal(): void
+    {
+        $user = $this->customer();
+        $admin = $this->admin();
+        $suspected = AccountViolation::create([
+            'user_id' => $user->user_id, 'category' => 'excessive_attempts', 'description' => 'Auto',
+            'severity' => 'low', 'level' => 1, 'source' => 'automated', 'status' => 'suspected', 'action' => 'none',
+        ]);
+
+        $this->actingAs($user, 'sanctum')->postJson("/api/account/violations/{$suspected->violation_id}/appeal", [
+            'message' => 'The page was slow, so I tried again.',
+        ])->assertStatus(200);
+        $this->app['auth']->forgetGuards();
+
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/admin/violations/{$suspected->violation_id}/review", [
+            'decision' => 'dismiss', 'reason' => 'False positive: slow connection.',
+        ])->assertStatus(200);
+
+        // 'accepted' is one of the values the chk_violations_appeal CHECK allows in MySQL.
+        $fresh = $suspected->fresh();
+        $this->assertSame('dismissed', $fresh->status);
+        $this->assertSame('accepted', $fresh->appeal_status);
+        $this->assertSame($admin->user_id, $fresh->appeal_reviewed_by);
+    }
+
     public function test_customer_appeal_and_admin_acceptance_lifts_restriction(): void
     {
         $user = $this->customer();
