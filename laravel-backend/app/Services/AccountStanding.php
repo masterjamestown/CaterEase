@@ -177,7 +177,7 @@ class AccountStanding
 
         // Clear any pending customer appeal so dismissing a violation does not leave it orphaned.
         if ($violation->appeal_status === 'pending') {
-            $updates['appeal_status'] = 'approved';
+            $updates['appeal_status'] = 'accepted';
             $updates['appeal_response'] = $reason;
             $updates['appeal_reviewed_at'] = now();
             $updates['appeal_reviewed_by'] = $admin->user_id;
