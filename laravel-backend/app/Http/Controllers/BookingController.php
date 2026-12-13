@@ -90,25 +90,27 @@ class BookingController extends Controller
                 return ['response' => response()->json(['error' => $menu['error']], 400)];
             }
 
-            $existing = Booking::where('customer_id', $userId)
+            $perDate = BookingAllowance::perDateLimit($userId);
+            $onThisDate = Booking::where('customer_id', $userId)
                 ->where('event_date', $details['event_date'])
                 ->where('status', '!=', 'cancelled')
-                ->exists();
+                ->count();
 
-            if ($existing) {
+            if ($onThisDate >= $perDate) {
                 return ['detect' => 'duplicate', 'response' => response()->json(
-                    ['error' => 'You already have a booking request on this date.'],
+                    ['error' => self::sameDateError($perDate)],
                     400
                 )];
             }
 
+            $pendingLimit = BookingAllowance::pendingLimit($userId);
             $pendingCount = Booking::where('customer_id', $userId)
                 ->where('status', 'pending')
                 ->count();
 
-            if ($pendingCount >= 3) {
+            if ($pendingCount >= $pendingLimit) {
                 return ['response' => response()->json(
-                    ['error' => 'You have 3 pending bookings. Please wait for staff to review them before booking again.'],
+                    ['error' => "You have {$pendingLimit} pending bookings. Please wait for staff to review them before booking again."],
                     400
                 )];
             }
@@ -116,7 +118,7 @@ class BookingController extends Controller
             $allowance = BookingAllowance::forCustomer($userId);
             if ($allowance['remaining'] <= 0) {
                 return ['detect' => 'limit', 'response' => response()->json([
-                    'error' => 'You have reached the limit of ' . BookingAllowance::DAILY_LIMIT
+                    'error' => 'You have reached the limit of ' . $allowance['limit']
                         . ' bookings per day. You can book again after midnight (Philippine time).',
                     'allowance' => $allowance,
                 ], 429)];
@@ -196,13 +198,14 @@ class BookingController extends Controller
             }
 
             if ($details['event_date'] !== $currentDate) {
-                $clash = Booking::where('customer_id', $userId)
+                $perDate = BookingAllowance::perDateLimit($userId);
+                $onThatDate = Booking::where('customer_id', $userId)
                     ->where('event_date', $details['event_date'])
                     ->where('status', '!=', 'cancelled')
                     ->where('booking_id', '!=', $booking->booking_id)
-                    ->exists();
-                if ($clash) {
-                    return response()->json(['error' => 'You already have a booking request on this date.'], 400);
+                    ->count();
+                if ($onThatDate >= $perDate) {
+                    return response()->json(['error' => self::sameDateError($perDate)], 400);
                 }
             }
 
@@ -216,6 +219,13 @@ class BookingController extends Controller
                 'booking' => $this->formatBooking($booking->fresh(['package', 'customer', 'payment', 'barangay', 'dishes'])),
             ]);
         });
+    }
+
+    private static function sameDateError(int $perDate): string
+    {
+        return $perDate === 1
+            ? 'You already have a booking request on this date.'
+            : "You already have {$perDate} booking requests on this date, the most your account allows.";
     }
 
     public function rules()
