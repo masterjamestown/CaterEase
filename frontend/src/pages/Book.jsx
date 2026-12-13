@@ -129,6 +129,7 @@ export default function Book() {
             </strong>
             <small>
               Resets at midnight Philippine time ({formatDateTime(allowance.resets_at)}). Cancelled bookings still count toward today's limit.
+              {allowance.per_date > 1 && ` Your account may book up to ${allowance.per_date} caterings on the same date.`}
             </small>
           </div>
         </div>

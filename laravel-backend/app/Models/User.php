@@ -22,6 +22,7 @@ class User extends Authenticatable
         'email',
         'password_hash',
         'role',
+        'max_bookings_per_date',
         'status',
         'deactivated_at',
         'deactivated_by',
@@ -38,6 +39,7 @@ class User extends Authenticatable
         return [
             'created_at' => 'datetime',
             'deactivated_at' => 'datetime',
+            'max_bookings_per_date' => 'integer',
         ];
     }
 

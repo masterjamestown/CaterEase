@@ -32,7 +32,7 @@ How the diagram follows the book's E-R rules:
 
 Primary key <ins>underlined</ins>; foreign keys in *italics*, followed by → and the relation they refer to.
 
-- USER (<ins>user_id</ins>, full_name, email, password_hash, role, status, deactivated_at, *deactivated_by* → USER, created_at)
+- USER (<ins>user_id</ins>, full_name, email, password_hash, role, max_bookings_per_date, status, deactivated_at, *deactivated_by* → USER, created_at)
 - ADMIN (<ins>admin_id</ins>, *user_id* → USER)
 - STAFF (<ins>staff_id</ins>, *user_id* → USER, job_title)
 - PACKAGE (<ins>package_id</ins>, name, description, price_per_guest, minimum_guests, maximum_guests, is_active, is_featured, featured_at, is_halal, created_at)
@@ -82,6 +82,7 @@ erDiagram
         varchar email UK
         varchar password_hash
         varchar role "customer | staff | admin"
+        tinyint max_bookings_per_date "1 to 10, default 1"
         varchar status "active | deactivated"
         datetime deactivated_at
         bigint deactivated_by FK
@@ -286,6 +287,10 @@ database enforces them as well as the application, so a value entered any other 
   the customer picks, e.g. "choose 2 of 4 main courses". The count depends on the
   package and the course together, so it has its own table rather than being
   repeated on every dish (which would be a partial dependency).
+- **`users.max_bookings_per_date`** is how many active bookings one customer may hold
+  on the same event date (normally 1). It describes the customer account, so it is a
+  user attribute (it depends only on `user_id`). An admin raises it for a customer who
+  asks, such as a company booking a separate catering per department.
 - **`packages.is_halal`** marks a halal package: its dishes are all
   halal (no pork, no lard, no alcohol). It describes the package as a whole, so it
   is a package attribute, not a property of each dish.

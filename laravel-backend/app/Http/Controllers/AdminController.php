@@ -7,6 +7,7 @@ use App\Models\FeedbackReport;
 use App\Models\FeedbackReportAction;
 use App\Models\Package;
 use App\Models\PackageMenuItem;
+use App\Services\BookingAllowance;
 use App\Services\MenuChoices;
 use App\Models\Booking;
 use App\Models\User;
@@ -374,6 +375,7 @@ class AdminController extends Controller
                 'email' => $user->email,
                 'role' => $user->role,
                 'created_at' => $user->created_at ? $user->created_at->format('Y-m-d') : null,
+                'max_bookings_per_date' => (int) ($user->max_bookings_per_date ?? 1),
                 'status' => $user->status ?? 'active',
                 'deactivated_at' => $user->deactivated_at?->format('Y-m-d H:i'),
                 'account_status' => $user->isDeactivated() ? 'deactivated' : ($restricted[$user->user_id] ?? 'active'),
@@ -427,6 +429,38 @@ class AdminController extends Controller
 
             return response()->json(['message' => 'User role updated successfully.']);
         }, 3);
+    }
+
+    /**
+     * Set how many active bookings a customer may hold on one event date
+     * (1 = the normal rule). Used when a customer asks, through a booking-issue
+     * report, to book several caterings on the same day. The customer's daily
+     * and pending booking limits rise to at least this number too.
+     */
+    public function updateUserBookingLimit(Request $request, $id)
+    {
+        $limit = $request->input('max_bookings_per_date');
+        if (!is_int($limit) || $limit < 1 || $limit > BookingAllowance::MAX_PER_DATE) {
+            return response()->json(['error' => 'Choose a whole number from 1 to ' . BookingAllowance::MAX_PER_DATE . '.'], 400);
+        }
+
+        $user = User::find($id);
+        if (!$user) {
+            return response()->json(['error' => 'User not found.'], 404);
+        }
+        if ($user->role !== 'customer') {
+            return response()->json(['error' => 'Only customer accounts make bookings.'], 400);
+        }
+
+        $user->max_bookings_per_date = $limit;
+        $user->save();
+
+        return response()->json([
+            'message' => $limit === 1
+                ? 'Booking limit reset to 1 booking per date.'
+                : "{$user->full_name} can now book up to {$limit} caterings on the same date.",
+            'max_bookings_per_date' => $limit,
+        ]);
     }
 
     /**
