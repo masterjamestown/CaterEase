@@ -76,6 +76,12 @@ class AuthController extends Controller
             return response()->json(['error' => 'Incorrect email or password.'], 401);
         }
 
+        if ($user->isDeactivated()) {
+            return response()->json([
+                'error' => 'This account has been deactivated. Contact ' . config('caterease.support_email') . ' for assistance.',
+            ], 403);
+        }
+
         if (AccountStanding::isSuspended($user->user_id)) {
             return response()->json([
                 'error' => 'This account is suspended. Contact ' . config('caterease.support_email') . ' for assistance.',

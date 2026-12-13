@@ -374,7 +374,9 @@ class AdminController extends Controller
                 'email' => $user->email,
                 'role' => $user->role,
                 'created_at' => $user->created_at ? $user->created_at->format('Y-m-d') : null,
-                'account_status' => $restricted[$user->user_id] ?? 'active',
+                'status' => $user->status ?? 'active',
+                'deactivated_at' => $user->deactivated_at?->format('Y-m-d H:i'),
+                'account_status' => $user->isDeactivated() ? 'deactivated' : ($restricted[$user->user_id] ?? 'active'),
             ];
         });
 
@@ -405,6 +407,10 @@ class AdminController extends Controller
                 return response()->json(['error' => 'User not found.'], 404);
             }
 
+            if ($role === 'admin' && $user->isDeactivated()) {
+                return response()->json(['error' => 'Reactivate this account before making it an admin.'], 400);
+            }
+
             if ($user->role === 'admin' && $role !== 'admin') {
                 if ($user->user_id === $request->user()->user_id) {
                     return response()->json(['error' => 'You cannot demote yourself.'], 400);
@@ -421,6 +427,57 @@ class AdminController extends Controller
 
             return response()->json(['message' => 'User role updated successfully.']);
         }, 3);
+    }
+
+    /**
+     * Deactivate or reactivate an account. The row is kept (only users.status
+     * and the deactivated_* columns change), so bookings, payments and
+     * history stay intact. Deactivating also signs the account out everywhere.
+     */
+    public function updateUserStatus(Request $request, $id)
+    {
+        $status = $request->input('status');
+        if (!in_array($status, User::STATUSES, true)) {
+            return response()->json(['error' => 'Choose active or deactivated.'], 400);
+        }
+
+        $user = User::find($id);
+        if (!$user) {
+            return response()->json(['error' => 'User not found.'], 404);
+        }
+
+        if ($status === 'deactivated') {
+            if ($user->user_id === $request->user()->user_id) {
+                return response()->json(['error' => 'You cannot deactivate your own account.'], 400);
+            }
+            if ($user->role === 'admin') {
+                return response()->json(['error' => 'Admin accounts cannot be deactivated. Change the role first.'], 403);
+            }
+        }
+
+        if (($user->status ?? 'active') === $status) {
+            return response()->json([
+                'message' => $status === 'deactivated' ? 'This account is already deactivated.' : 'This account is already active.',
+                'status' => $status,
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $status, $request) {
+            $user->fill([
+                'status' => $status,
+                'deactivated_at' => $status === 'deactivated' ? now() : null,
+                'deactivated_by' => $status === 'deactivated' ? $request->user()->user_id : null,
+            ])->save();
+
+            if ($status === 'deactivated') {
+                $user->tokens()->delete();
+            }
+        });
+
+        return response()->json([
+            'message' => $status === 'deactivated' ? 'Account deactivated.' : 'Account reactivated.',
+            'status' => $status,
+        ]);
     }
 
     public function destroyUser(Request $request, $id)

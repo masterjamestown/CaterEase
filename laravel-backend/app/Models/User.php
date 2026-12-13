@@ -22,7 +22,12 @@ class User extends Authenticatable
         'email',
         'password_hash',
         'role',
+        'status',
+        'deactivated_at',
+        'deactivated_by',
     ];
+
+    public const STATUSES = ['active', 'deactivated'];
 
     protected $hidden = [
         'password_hash',
@@ -32,7 +37,14 @@ class User extends Authenticatable
     {
         return [
             'created_at' => 'datetime',
+            'deactivated_at' => 'datetime',
         ];
+    }
+
+    /** True when an admin has deactivated this account (it cannot log in). */
+    public function isDeactivated(): bool
+    {
+        return $this->status === 'deactivated';
     }
 
     public function violations()
