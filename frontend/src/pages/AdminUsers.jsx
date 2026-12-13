@@ -32,6 +32,33 @@ export default function AdminUsers() {
     loadUsers();
   }, []);
 
+  async function changeBookingLimit(user, limit) {
+    const raising = limit > 1;
+    if (!(await confirm(raising
+      ? { title: `Allow ${limit} bookings per date?`, message: `${user.full_name} will be able to book up to ${limit} caterings on the same date, for example one per department. Their daily and pending booking limits rise to at least ${limit} too.`, confirmLabel: `Allow ${limit}` }
+      : { title: 'Reset to 1 booking per date?', message: `${user.full_name} will be back to the normal rule of one booking per event date.`, confirmLabel: 'Reset to 1' }
+    ))) {
+      loadUsers();
+      return;
+    }
+    setBusy(user.user_id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await api(`/admin/users/${user.user_id}/booking-limit`, {
+        method: 'PATCH',
+        body: JSON.stringify({ max_bookings_per_date: limit }),
+      });
+      setMessage(res.message);
+      await loadUsers();
+    } catch (err) {
+      setError(err.message);
+      loadUsers();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function changeRole(id, newRole) {
     if (!(await confirm({ title: 'Change role?', message: `This user will become ${newRole.toUpperCase()} and gain or lose access accordingly.`, confirmLabel: `Make ${newRole}` }))) {
       loadUsers(); 
@@ -180,6 +207,7 @@ export default function AdminUsers() {
                 <th>Joined</th>
                 <th>Role</th>
                 <th>Status</th>
+                <th title="How many caterings this customer may book on the same event date">Bookings / date</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
@@ -213,6 +241,23 @@ export default function AdminUsers() {
                       <span className="ui-pill ui-pill-rejected" title={user.deactivated_at ? `Deactivated ${user.deactivated_at}` : undefined}>Deactivated</span>
                     ) : (
                       <span className="ui-pill ui-pill-resolved">Active</span>
+                    )}
+                  </td>
+                  <td>
+                    {user.role === 'customer' ? (
+                      <select
+                        value={user.max_bookings_per_date ?? 1}
+                        onChange={(e) => changeBookingLimit(user, Number(e.target.value))}
+                        disabled={busy === user.user_id}
+                        className="premium-select"
+                        aria-label={`Bookings per date for ${user.full_name}`}
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
+                          <option key={n} value={n}>{n === 1 ? '1 (normal)' : n}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="muted" title="Only customers make bookings">—</span>
                     )}
                   </td>
                   <td>
