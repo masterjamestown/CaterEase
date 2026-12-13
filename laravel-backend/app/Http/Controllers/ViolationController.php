@@ -39,6 +39,9 @@ class ViolationController extends Controller
 
         return response()->json([
             'counts' => [
+                'total' => AccountViolation::count(),
+                'confirmed' => AccountViolation::where('status', 'confirmed')->count(),
+                'dismissed' => AccountViolation::where('status', 'dismissed')->count(),
                 'suspected' => AccountViolation::where('status', 'suspected')->count(),
                 'appeals' => AccountViolation::where('appeal_status', 'pending')->count(),
                 'active' => AccountViolation::activeRestriction()->count(),

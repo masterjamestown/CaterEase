@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatDateTime, prettyStatus } from '../api';
 import { announceNotificationsChanged } from '../components/NotificationBell';
-import { Alert, EmptyState, Skeleton } from '../components/ui';
+import { Alert, EmptyState, Skeleton, StatCards } from '../components/ui';
 
 const LEVEL_LABELS = {
   1: 'Level 1 · Warning',
@@ -66,9 +66,14 @@ export default function Notifications() {
   }
 
   async function markAll() {
-    await api('/notifications/read-all', { method: 'PATCH' });
-    await load();
-    announceNotificationsChanged();
+    setError('');
+    try {
+      await api('/notifications/read-all', { method: 'PATCH' });
+      await load();
+      announceNotificationsChanged();
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   function toggle(item) {
@@ -76,7 +81,18 @@ export default function Notifications() {
     markRead(item).catch(err => setError(err.message));
   }
 
-  const shown = items.filter(n => (filter === 'unread' ? !n.read_at : filter === 'warnings' ? n.kind.startsWith('violation') : true));
+  const weekAgo = Date.now() - 7 * 86400000;
+  const warnings = items.filter(n => n.kind.startsWith('violation')).length;
+  const thisWeek = items.filter(n => new Date(n.created_at).getTime() >= weekAgo).length;
+  const total = items.length;
+
+  const isThisWeek = n => new Date(n.created_at).getTime() >= weekAgo;
+  const shown = items.filter(n => {
+    if (filter === 'unread') return !n.read_at;
+    if (filter === 'warnings') return n.kind.startsWith('violation');
+    if (filter === 'week') return isThisWeek(n);
+    return true;
+  });
 
   return (
     <section className="shell section page-enter">
@@ -88,8 +104,17 @@ export default function Notifications() {
         <button type="button" className="ce-btn ce-btn-outline" onClick={markAll} disabled={!unread}>Mark all as read</button>
       </div>
 
+      {!loading && (
+        <StatCards items={[
+          { key: 'all', label: 'Total notifications', value: total, icon: 'bell', tone: 'green', note: 'Most recent 100 records' },
+          { key: 'unread', label: 'Unread', value: unread, total, icon: 'mail', tone: 'gold', note: unread ? 'Awaiting your attention' : 'No unread notifications' },
+          { key: 'warnings', label: 'Account warnings', value: warnings, total, icon: 'alert', tone: 'clay', note: 'Violations and restrictions' },
+          { key: 'week', label: 'Last 7 days', value: thisWeek, total, icon: 'calendar', tone: 'sage', note: 'Received in the past week' },
+        ]} title="Notification summary" />
+      )}
+
       <div className="ui-tabs" role="tablist">
-        {[['all', `All (${items.length})`], ['unread', `Unread (${unread})`], ['warnings', 'Account warnings']].map(([id, label]) => (
+        {[['all', `All (${items.length})`], ['unread', `Unread (${unread})`], ['warnings', `Account warnings (${warnings})`], ['week', `Last 7 days (${thisWeek})`]].map(([id, label]) => (
           <button key={id} role="tab" aria-selected={filter === id} className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>{label}</button>
         ))}
       </div>

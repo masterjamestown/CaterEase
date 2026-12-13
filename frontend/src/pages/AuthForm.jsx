@@ -31,6 +31,49 @@ const SHOWCASE_SLIDES = [
   },
 ];
 
+const SLIDE_INTERVAL_MS = 5000;
+
+// Shown on the photo hero (phones and tablets) and the perks strip under the form.
+const PERKS = [
+  { icon: 'menu', title: 'Curated packages', text: 'Menus for intimate dinners up to grand banquets.' },
+  { icon: 'calendar', title: 'Book in minutes', text: 'Pick a package, a date and your guest count online.' },
+  { icon: 'bell', title: 'Stay in the loop', text: 'Follow every booking update from your account.' },
+];
+
+const ICON_PATHS = {
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  tag: <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
+  menu: <><path d="M4 18h16" /><path d="M6 18a6 6 0 0 1 12 0" /><path d="M12 8v4" /><path d="M10 8h4" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /><path d="m9 15 2 2 4-4" /></>,
+  bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
+  person: <><circle cx="12" cy="7.6" r="4.1" fill="currentColor" stroke="none" /><path d="M3.6 21c0-4.5 3.8-7.6 8.4-7.6s8.4 3.1 8.4 7.6z" fill="currentColor" stroke="none" /></>,
+  personAdd: <><circle cx="10" cy="7.6" r="4.1" fill="currentColor" stroke="none" /><path d="M1.8 21c0-4.5 3.7-7.6 8.2-7.6s8.2 3.1 8.2 7.6z" fill="currentColor" stroke="none" /><path d="M19.5 4.5v6M16.5 7.5h6" strokeWidth="2.2" /></>,
+  sparkle: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />,
+};
+
+function Icon({ name, size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICON_PATHS[name]}
+    </svg>
+  );
+}
+
+function SlideStack({ activeSlide, className }) {
+  return SHOWCASE_SLIDES.map((slide, index) => (
+    <img
+      key={slide.url}
+      src={slide.url}
+      alt={index === activeSlide ? slide.alt : ''}
+      aria-hidden={index !== activeSlide}
+      className={`${className} ${index === activeSlide ? 'is-active' : ''}`}
+      loading={index === 0 ? 'eager' : 'lazy'}
+    />
+  ));
+}
+
 export default function AuthForm({ mode }) {
   const register = mode === 'register';
   const location = useLocation();
@@ -61,6 +104,13 @@ export default function AuthForm({ mode }) {
   const [params] = useSearchParams();
 
   useEffect(() => () => clearTimeout(redirectTimer.current), []);
+
+  // Rotate the food photos, unless the visitor asked for reduced motion.
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = setInterval(() => setActiveSlide(s => (s + 1) % SHOWCASE_SLIDES.length), SLIDE_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [activeSlide]);
 
   useEffect(() => {
     setError('');
@@ -131,13 +181,37 @@ export default function AuthForm({ mode }) {
   }
 
   return (
-    <div className="auth-split-page">
+    <div className={`auth-split-page ${register ? 'is-register' : 'is-login'}`}>
+      {/* Photo hero: shown on phones and tablets, where the side photo panel is hidden. */}
+      <section className="auth-mobile-hero">
+        <SlideStack activeSlide={activeSlide} className="auth-mobile-hero-image" />
+        <div className="auth-mobile-hero-shade" />
+        <div className="auth-mobile-hero-content">
+          <span className="auth-eyebrow">
+            {register ? 'Your next celebration starts here' : 'Good to see you again'}
+          </span>
+          <p className="auth-mobile-hero-title">
+            {register ? <>Plan a feast your guests <em>will remember.</em></> : <>Let's plan something <em>delicious.</em></>}
+          </p>
+          <ul className="auth-mobile-hero-chips">
+            {PERKS.map(perk => (
+              <li key={perk.title}><Icon name={perk.icon} size={14} />{perk.title}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <div className="auth-left-pane">
         <div className="auth-card">
           <div className="auth-header">
+            <span className="auth-card-badge" aria-hidden="true">
+              <Icon name={register ? 'personAdd' : 'person'} size={28} />
+            </span>
             <h1 className="auth-title">{register ? 'Create an account' : 'Welcome Back!'}</h1>
             <p className="auth-subtitle">
-              {register ? 'Sign up with your valid email and password.' : 'Sign in with your Email and Password.'}
+              {register
+                ? 'Join CaterEase to book packages and track every detail of your event.'
+                : 'Log in to book your event and check on your reservations.'}
             </p>
           </div>
 
@@ -164,74 +238,94 @@ export default function AuthForm({ mode }) {
               <>
                 <div className="field-pair">
                   <div className="auth-input-group">
+                    <span className="auth-input-icon"><Icon name="user" /></span>
                     <input
                       type="text"
                       required
                       placeholder="First Name"
+                      aria-label="First Name"
+                      autoComplete="given-name"
                       value={form.first_name}
                       onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-                      className="auth-pill-input"
+                      className="auth-pill-input auth-pill-input--icon"
                     />
                   </div>
                   <div className="auth-input-group">
+                    <span className="auth-input-icon"><Icon name="user" /></span>
                     <input
                       type="text"
                       required
                       placeholder="Last Name"
+                      aria-label="Last Name"
+                      autoComplete="family-name"
                       value={form.last_name}
                       onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-                      className="auth-pill-input"
+                      className="auth-pill-input auth-pill-input--icon"
                     />
                   </div>
                 </div>
-                <div className="field-pair">
+                <div className="field-pair field-pair--compact">
                   <div className="auth-input-group">
+                    <span className="auth-input-icon"><Icon name="tag" /></span>
                     <input
                       type="text"
-                      placeholder="M.I. (Optional)"
+                      placeholder="M.I."
+                      aria-label="Middle initial (optional)"
+                      autoComplete="additional-name"
                       maxLength="2"
                       value={form.middle_initial}
                       onChange={(e) => setForm({ ...form, middle_initial: e.target.value })}
-                      className="auth-pill-input"
+                      className="auth-pill-input auth-pill-input--icon"
                     />
                   </div>
                   <div className="auth-input-group">
+                    <span className="auth-input-icon"><Icon name="tag" /></span>
                     <input
                       type="text"
-                      placeholder="Suffix (Optional)"
+                      placeholder="Suffix"
+                      aria-label="Suffix (optional)"
+                      autoComplete="honorific-suffix"
                       maxLength="10"
                       value={form.suffix}
                       onChange={(e) => setForm({ ...form, suffix: e.target.value })}
-                      className="auth-pill-input"
+                      className="auth-pill-input auth-pill-input--icon"
                     />
                   </div>
                 </div>
+                <p className="auth-field-hint">Middle initial and suffix are optional.</p>
               </>
             )}
             
             <div className="auth-input-group">
+              <span className="auth-input-icon"><Icon name="mail" /></span>
               <input
                 type="email"
                 required
                 placeholder="Email"
+                aria-label="Email"
+                autoComplete="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="auth-pill-input"
+                className="auth-pill-input auth-pill-input--icon"
               />
             </div>
 
             <div className="auth-input-group">
+              <span className="auth-input-icon"><Icon name="lock" /></span>
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
                 placeholder="Password"
+                aria-label="Password"
+                autoComplete={register ? 'new-password' : 'current-password'}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                className="auth-pill-input auth-pill-input--password"
+                className="auth-pill-input auth-pill-input--icon auth-pill-input--password"
               />
               <button
                 type="button"
                 className="auth-eye-toggle"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((prev) => !prev)}
               >
                 {showPassword ? (
@@ -250,18 +344,28 @@ export default function AuthForm({ mode }) {
             </div>
 
             {register && (
+              <p className={`auth-field-hint ${form.password.length >= 8 ? 'is-met' : ''}`}>
+                <span aria-hidden="true">{form.password.length >= 8 ? '✓' : '•'}</span> At least 8 characters
+              </p>
+            )}
+
+            {register && (
               <div className="auth-input-group">
+                <span className="auth-input-icon"><Icon name="lock" /></span>
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
                   required
                   placeholder="Confirm Password"
+                  aria-label="Confirm Password"
+                  autoComplete="new-password"
                   value={form.confirm_password}
                   onChange={(e) => setForm({ ...form, confirm_password: e.target.value })}
-                  className="auth-pill-input auth-pill-input--password"
+                  className="auth-pill-input auth-pill-input--icon auth-pill-input--password"
                 />
                 <button
                   type="button"
                   className="auth-eye-toggle"
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
                 >
                   {showConfirmPassword ? (
@@ -300,15 +404,24 @@ export default function AuthForm({ mode }) {
             </Link>
           </p>
         </div>
+
+        {/* Reasons to book: shown under the form on phones and tablets. */}
+        <ul className="auth-perks">
+          {PERKS.map(perk => (
+            <li key={perk.title} className="auth-perk">
+              <span className="auth-perk-icon"><Icon name={perk.icon} size={20} /></span>
+              <span>
+                <strong>{perk.title}</strong>
+                <small>{perk.text}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="auth-right-pane">
         <div className="auth-carousel">
-          <img
-            src={SHOWCASE_SLIDES[activeSlide].url}
-            alt={SHOWCASE_SLIDES[activeSlide].alt}
-            className="auth-carousel-image"
-          />
+          <SlideStack activeSlide={activeSlide} className="auth-carousel-image" />
           <div className="auth-carousel-overlay" />
           <div className="auth-carousel-dots" role="tablist" aria-label="Catering showcase">
             {SHOWCASE_SLIDES.map((slide, index) => (

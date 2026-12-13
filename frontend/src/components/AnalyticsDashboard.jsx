@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, guestLabel, manilaToday, peso, prettyStatus } from '../api';
 import { BarList, TrendChart } from './charts';
 import { Alert, CountUp, Skeleton } from './ui';
@@ -11,8 +11,8 @@ const PERIODS = [
   { id: 'custom', label: 'Custom' },
 ];
 
-const BOOKING_COLOR = '#183e31';
-const REVENUE_COLOR = '#a8743f';
+const BOOKING_COLOR = 'var(--chart-booking)';
+const REVENUE_COLOR = 'var(--chart-revenue)';
 
 function Delta({ value, upIsGood = true }) {
   if (value === null || value === undefined) return <span className="an-delta an-delta-flat">New this period</span>;
@@ -36,16 +36,23 @@ function Tile({ label, value, format, delta, upIsGood, note }) {
   );
 }
 
-export default function AnalyticsDashboard({ endpoint }) {
+export default function AnalyticsDashboard({ endpoint, refreshKey = 0 }) {
   const [period, setPeriod] = useState('monthly');
   const [anchor, setAnchor] = useState(manilaToday());
   const [range, setRange] = useState({ from: '', to: '' });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const reqId = useRef(0);
 
   const load = useCallback(async () => {
-    if (period === 'custom' && (!range.from || !range.to)) return;
+    if (period === 'custom' && (!range.from || !range.to)) {
+      reqId.current += 1;
+      setData(null);
+      setLoading(false);
+      return;
+    }
+    const id = ++reqId.current;
     const params = new URLSearchParams({ period });
     if (period === 'custom') {
       params.set('from', range.from);
@@ -56,13 +63,16 @@ export default function AnalyticsDashboard({ endpoint }) {
     setLoading(true);
     setError('');
     try {
-      setData(await api(`${endpoint}?${params}`));
+      const res = await api(`${endpoint}?${params}`);
+      if (id !== reqId.current) return;
+      setData(res);
     } catch (err) {
+      if (id !== reqId.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (id === reqId.current) setLoading(false);
     }
-  }, [endpoint, period, anchor, range.from, range.to]);
+  }, [endpoint, period, anchor, range.from, range.to, refreshKey]);
 
   useEffect(() => { load(); }, [load]);
 

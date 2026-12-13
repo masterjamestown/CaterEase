@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Modal, Skeleton } from '../components/ui';
+import { Modal, Skeleton, StatCards } from '../components/ui';
 import { useScrollIntoView } from '../components/useScrollIntoView';
 import { useAuth } from '../AuthContext';
 
@@ -17,11 +17,12 @@ export default function AdminUsers() {
   const [tempPassword, setTempPassword] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [roleFilter, setRoleFilter] = useState('');
   const itemsPerPage = 10;
 
   const loadUsers = () => {
     setLoading(true);
-    api('/admin/users')
+    return api('/admin/users')
       .then(setUsers)
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
@@ -100,10 +101,17 @@ export default function AdminUsers() {
     }
   }
 
-  const indexOfLastItem = currentPage * itemsPerPage;
+  const shownUsers = roleFilter ? users.filter(u => u.role === roleFilter) : users;
+  const totalPages = Math.max(1, Math.ceil(shownUsers.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const indexOfLastItem = safePage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = users.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(users.length / itemsPerPage);
+  const currentItems = shownUsers.slice(indexOfFirstItem, indexOfLastItem);
+
+  const roleCount = role => users.filter(u => u.role === role).length;
+  const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const newThisMonth = users.filter(u => String(u.created_at || '').slice(0, 10) >= monthAgo).length;
+  const pickRole = role => { setRoleFilter(role); setCurrentPage(1); };
 
   return (
     <section className="admin-page-wrapper">
@@ -115,8 +123,27 @@ export default function AdminUsers() {
         <p className="admin-subtitle">Manage system access and promote customers to staff or admin roles.</p>
       </div>
 
-      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: 'var(--danger)', backgroundColor: 'var(--danger-tint)', color: 'var(--danger)', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
+
+      {!loading && users.length > 0 && (
+        <StatCards items={[
+          { key: 'all', label: 'Total accounts', value: users.length, icon: 'users', tone: 'green', note: `${newThisMonth} registered in the last 30 days` },
+          { key: 'customer', label: 'Customers', value: roleCount('customer'), total: users.length, icon: 'user', tone: 'gold', note: 'May place bookings' },
+          { key: 'staff', label: 'Staff', value: roleCount('staff'), total: users.length, icon: 'briefcase', tone: 'sage', note: 'Manage bookings and reports' },
+          { key: 'admin', label: 'Administrators', value: roleCount('admin'), total: users.length, icon: 'shield', tone: 'lilac', note: 'Full system access' },
+        ]} title="Account summary" />
+      )}
+
+      {!loading && users.length > 0 && (
+        <div className="ui-tabs" role="tablist" aria-label="Filter by role">
+          {[['', 'All', users.length], ['customer', 'Customers', roleCount('customer')], ['staff', 'Staff', roleCount('staff')], ['admin', 'Administrators', roleCount('admin')]].map(([role, label, count]) => (
+            <button key={role || 'all'} type="button" role="tab" aria-selected={roleFilter === role} className={roleFilter === role ? 'is-active' : ''} onClick={() => pickRole(role)}>
+              {label} ({count})
+            </button>
+          ))}
+        </div>
+      )}
 
       {loading && <Skeleton variant="rows" count={6} label="Loading users…" />}
 
@@ -200,13 +227,13 @@ export default function AdminUsers() {
 
       {!loading && totalPages > 1 && (
         <div className="pagination">
-          <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+          <button onClick={() => setCurrentPage(Math.max(safePage - 1, 1))} disabled={safePage === 1}>Previous</button>
           {[...Array(totalPages)].map((_, i) => (
-            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={safePage === i + 1 ? 'active' : ''}>
               {i + 1}
             </button>
           ))}
-          <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
+          <button onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))} disabled={safePage === totalPages}>Next</button>
         </div>
       )}
 

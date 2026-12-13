@@ -1,6 +1,8 @@
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
+import { ThemeProvider, ThemeToggle } from './ThemeContext';
 import Home from './pages/Home';
+import Packages from './pages/Packages';
 import AuthForm from './pages/AuthForm';
 import Book from './pages/Book';
 import MyBookings from './pages/MyBookings';
@@ -19,6 +21,7 @@ import { ConfirmProvider } from './components/ConfirmDialog';
 import AdminReports from './pages/AdminReports';
 import AdminViolations from './pages/AdminViolations';
 import NotificationBell from './components/NotificationBell';
+import { AccountButton, FeedbackButton } from './components/HeaderActions';
 import './styles.css';
 import { Skeleton } from './components/ui';
 
@@ -42,18 +45,6 @@ function Header() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const goPackages = (e) => {
-    e.preventDefault();
-    if (location.pathname === '/') {
-      document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      navigate('/');
-      setTimeout(() => {
-        document.getElementById('packages')?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    }
-  };
-
   return (
     <header className="site-header">
       <div className="shell nav-shell">
@@ -62,10 +53,8 @@ function Header() {
         </Link>
         <nav aria-label="Main navigation" className="nav-links">
           <a href="/" onClick={goHome} className={location.pathname === '/' && !location.hash ? 'active' : ''}>Home</a>
-          <a href="/#packages" onClick={goPackages} className={location.hash === '#packages' ? 'active' : ''}>Packages</a>
+          <NavLink to="/packages">Packages</NavLink>
           {user?.role === 'customer' && <NavLink to="/my-bookings">My bookings</NavLink>}
-          {user?.role === 'customer' && <NavLink to="/feedback">Feedback</NavLink>}
-          {user?.role === 'customer' && <NavLink to="/account">Account</NavLink>}
           {(user?.role === 'staff' || user?.role === 'admin') && <NavLink to="/staff">Operations</NavLink>}
           {user?.role === 'admin' && <NavLink to="/admin/overview">Dashboard</NavLink>}
           {user?.role === 'admin' && <NavLink to="/admin" end>Manage packages</NavLink>}
@@ -74,12 +63,17 @@ function Header() {
         <div className="nav-account">
           {user ? (
             <>
-              <NotificationBell allHref={user.role === 'customer' ? '/notifications' : '/staff/notifications'} />
-              <span className="nav-name" title={user.full_name}>Hi, {user.full_name.split(' ')[0]}</span>
+              <div className="hdr-icons">
+                <ThemeToggle />
+                {user.role === 'customer' && <FeedbackButton />}
+                <NotificationBell allHref={user.role === 'customer' ? '/notifications' : '/staff/notifications'} />
+                <AccountButton to={user.role === 'customer' ? '/account' : '/staff/account'} />
+              </div>
               <button className="button outline small" onClick={() => { logout(); navigate('/'); }}>Log out</button>
             </>
           ) : (
             <>
+              <ThemeToggle />
               <Link className="nav-signin" to="/login">Log in</Link>
               <Link className="button small" to="/register">Get started</Link>
             </>
@@ -97,11 +91,13 @@ function PublicLayout() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ThemeProvider>
       <AuthProvider>
       <ConfirmProvider>
         <Routes>
           <Route element={<PublicLayout />}>
             <Route path="/" element={<Home />} />
+            <Route path="/packages" element={<Packages />} />
             <Route path="/login" element={<AuthForm mode="login" key="login" />} />
             <Route path="/register" element={<AuthForm mode="register" key="register" />} />
             <Route path="/book" element={<ProtectedRoute roles={['customer']}><Book /></ProtectedRoute>} />
@@ -125,6 +121,7 @@ export default function App() {
         </Routes>
       </ConfirmProvider>
       </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

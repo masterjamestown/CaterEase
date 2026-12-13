@@ -4,6 +4,9 @@ import { api, formatDate, manilaToday, peso, prettyStatus } from '../api';
 import { useConfirm } from '../components/ConfirmDialog';
 import { Alert, Modal, Skeleton } from '../components/ui';
 import { useScrollIntoView } from '../components/useScrollIntoView';
+import AddressFields, { AddressText } from '../components/AddressFields';
+import { HalalBadge } from '../components/PackageCard';
+import { BookingDishes, DishPicker, hasChoices, menuGroups, missingPicks } from '../components/PackageMenu';
 
 function daysUntil(dateString) {
   const today = new Date(`${manilaToday()}T00:00:00`);
@@ -24,6 +27,7 @@ export default function MyBookings() {
   const [editForm, setEditForm] = useState({});
   const [editError, setEditError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [packages, setPackages] = useState([]);
   const confirm = useConfirm();
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,6 +44,7 @@ export default function MyBookings() {
   useEffect(() => {
     loadBookings();
     api('/bookings/rules').then(setRules).catch(() => {});
+    api('/packages').then(setPackages).catch(() => {});
   }, []);
 
   const cutoff = rules?.cancellation_cutoff_days ?? 3;
@@ -109,7 +114,35 @@ export default function MyBookings() {
     }
   }
 
+  const editPackage = editing ? packages.find(p => p.package_id === editing.package_id) : null;
+  const editHasChoices = Boolean(editPackage) && hasChoices(editPackage.menu_items, editPackage.course_choices);
+
+  // If the customer opened Edit before /packages finished loading, hydrate their
+  // existing dish selections once the package menu arrives (without overwriting edits).
+  useEffect(() => {
+    if (!editing || !editPackage) return;
+    setEditForm(f => {
+      if (f.dish_choices && f.dish_choices.length > 0) return f;
+      const pickedNames = new Set((editing.dishes || []).filter(d => d.is_choice).map(d => d.name));
+      if (!pickedNames.size) return f;
+      const hydrated = menuGroups(editPackage.menu_items, editPackage.course_choices)
+        .flatMap(group => group.options)
+        .filter(dish => pickedNames.has(dish.name))
+        .map(dish => dish.menu_item_id);
+      return hydrated.length ? { ...f, dish_choices: hydrated } : f;
+    });
+  }, [editing, editPackage]);
+
   function openEdit(item) {
+    // Pre-select the dishes the customer picked, if they are still options.
+    const pkg = packages.find(p => p.package_id === item.package_id);
+    const pickedNames = new Set((item.dishes || []).filter(d => d.is_choice).map(d => d.name));
+    const dishChoices = pkg
+      ? menuGroups(pkg.menu_items, pkg.course_choices)
+        .flatMap(group => group.options)
+        .filter(dish => pickedNames.has(dish.name))
+        .map(dish => dish.menu_item_id)
+      : [];
     setEditing(item);
     setEditError('');
     setEditForm({
@@ -117,13 +150,22 @@ export default function MyBookings() {
       event_time: item.event_time,
       guest_count: item.guest_count,
       venue: item.venue,
+      barangay_id: item.barangay_id ?? '',
+      street_address: item.street_address || '',
+      landmark: item.landmark || '',
       contact_number: item.contact_number || '',
       special_requests: item.special_requests || '',
+      dish_choices: dishChoices,
     });
   }
 
   async function saveEdit(e) {
     e.preventDefault();
+    const missing = editHasChoices ? missingPicks(editPackage.menu_items, editPackage.course_choices, editForm.dish_choices) : '';
+    if (missing) {
+      setEditError(missing);
+      return;
+    }
     setSaving(true);
     setEditError('');
     try {
@@ -150,7 +192,7 @@ export default function MyBookings() {
           <span className="ce-eyebrow">YOUR EVENTS IN ONE PLACE</span>
           <h1 className="my-bookings-title">My <span className="ce-gold-italic">Bookings</span></h1>
         </div>
-        <Link className="ce-btn ce-btn-outline" to="/#packages">Plan another event ↗</Link>
+        <Link className="ce-btn ce-btn-outline" to="/packages">Plan another event ↗</Link>
       </div>
 
       {params.has('created') && !message && <Alert type="success">Booking request submitted! Our team can now review it.</Alert>}
@@ -173,7 +215,7 @@ export default function MyBookings() {
               <div className="booking-top">
                 <div>
                   <span className="ce-eyebrow">BOOKING #{item.booking_id}</span>
-                  <h3>{item.package_name}</h3>
+                  <h3>{item.package_name}{item.package_is_halal && <> <HalalBadge inline /></>}</h3>
                 </div>
                 <span className={`status status-${item.status}`}>{prettyStatus(item.status)}</span>
               </div>
@@ -181,8 +223,11 @@ export default function MyBookings() {
               <div className="booking-details">
                 <div><small>Event date</small><strong>{item.event_date} · {item.event_time}</strong></div>
                 <div><small>Guests</small><strong>{item.guest_count}</strong></div>
-                <div><small>Venue</small><strong>{item.venue}</strong></div>
+                <div className="booking-address"><small>Event address</small><strong><AddressText booking={item} /></strong></div>
                 <div><small>Contact number</small><strong>{item.contact_number || '—'}</strong></div>
+                {item.dishes?.length > 0 && (
+                  <div className="booking-menu"><small>Menu</small><BookingDishes dishes={item.dishes} /></div>
+                )}
                 <div>
                   <small>Quoted total</small>
                   <strong>{peso(item.quoted_total)}</strong>
@@ -288,13 +333,43 @@ export default function MyBookings() {
               </label>
             </div>
             <label>Number of guests
-              <input type="number" required min={1} max={rules?.max_guests || 2000} value={editForm.guest_count} onChange={e => setEditForm({ ...editForm, guest_count: e.target.value })} />
+              <input
+                type="number"
+                required
+                min={editPackage?.minimum_guests || 1}
+                max={editPackage?.maximum_guests || rules?.max_guests || 2000}
+                value={editForm.guest_count}
+                onChange={e => setEditForm({ ...editForm, guest_count: e.target.value })}
+              />
             </label>
-            <label>Venue
-              <input required minLength={3} maxLength={255} value={editForm.venue} onChange={e => setEditForm({ ...editForm, venue: e.target.value })} />
-            </label>
+            <AddressFields
+              value={editForm}
+              legacyVenue={!editing.barangay_id}
+              onChange={patch => setEditForm(f => ({ ...f, ...patch }))}
+            />
+            {editHasChoices && (
+              <div className="book-menu-panel">
+                <span>Your dishes</span>
+                <DishPicker
+                  items={editPackage.menu_items}
+                  choices={editPackage.course_choices}
+                  value={editForm.dish_choices || []}
+                  onChange={dish_choices => setEditForm(f => ({ ...f, dish_choices }))}
+                />
+              </div>
+            )}
             <label>Contact number
-              <input type="tel" required value={editForm.contact_number} placeholder="e.g. 09171234567" onChange={e => setEditForm({ ...editForm, contact_number: e.target.value })} />
+              <input
+                type="tel"
+                required
+                minLength={10}
+                maxLength={20}
+                pattern="(\+?63|0)9[0-9\s\-().]{8,14}"
+                title="Philippine mobile number, e.g. 09171234567"
+                value={editForm.contact_number}
+                placeholder="e.g. 09171234567"
+                onChange={e => setEditForm({ ...editForm, contact_number: e.target.value })}
+              />
             </label>
             <label>Special requests <span className="optional">(optional)</span>
               <textarea rows={3} maxLength={1000} value={editForm.special_requests} onChange={e => setEditForm({ ...editForm, special_requests: e.target.value })} />

@@ -44,6 +44,7 @@ export function AuthProvider({ children }) {
 
   function login(data) {
     sessionStorage.setItem('caterease_token', data.token);
+    sessionStorage.setItem('caterease_greet', '1'); // greet once after this log-in
     setUser(data.user);
   }
 

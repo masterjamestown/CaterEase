@@ -40,6 +40,8 @@ class ReviewFixesTest extends TestCase
             'event_time' => '12:00',
             'guest_count' => 30,
             'venue' => 'Review Hall',
+            'barangay_id' => 1,
+            'street_address' => '12 Pilar Street',
             'contact_number' => '09171234567',
         ], $over);
     }

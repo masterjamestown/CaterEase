@@ -66,6 +66,8 @@ class BookingFeatureTest extends TestCase
             'event_time' => '10:30',
             'guest_count' => $guests,
             'venue' => 'Test Event Hall',
+            'barangay_id' => 1,
+            'street_address' => '12 Pilar Street',
             'contact_number' => '09123456789',
             'special_requests' => 'Automated booking test',
         ];

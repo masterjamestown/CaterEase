@@ -53,6 +53,8 @@ class BookingLimitAndStandingTest extends TestCase
             'event_time' => '11:00',
             'guest_count' => 20,
             'venue' => 'Limit Test Hall',
+            'barangay_id' => 1,
+            'street_address' => '12 Pilar Street',
             'contact_number' => '09170000000',
         ]);
     }
@@ -142,7 +144,7 @@ class BookingLimitAndStandingTest extends TestCase
         $this->actingAs($user, 'sanctum')->postJson('/api/bookings', ['package_id' => $this->package->package_id])->assertStatus(400);
         $this->actingAs($user, 'sanctum')->postJson('/api/bookings', [
             'package_id' => $this->package->package_id, 'event_date' => '2027-03-03', 'event_time' => '11:00',
-            'guest_count' => 5, 'venue' => 'Too small', 'contact_number' => '09170000000',
+            'guest_count' => 5, 'venue' => 'Too small', 'barangay_id' => 1, 'street_address' => '12 Pilar Street', 'contact_number' => '09170000000',
         ])->assertStatus(400);
 
         $this->actingAs($user, 'sanctum')->getJson('/api/bookings/allowance')

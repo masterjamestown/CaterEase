@@ -12,7 +12,7 @@ class PackageController extends Controller
 
     public function index()
     {
-        $packages = Package::where('is_active', 1)->orderBy('package_id')->get();
+        $packages = Package::with(['menuItems', 'courseChoices'])->where('is_active', 1)->orderBy('package_id')->get();
         return response()->json($packages);
     }
 
@@ -30,14 +30,14 @@ class PackageController extends Controller
             $window = 90;
         }
 
-        $featured = Package::where('is_active', 1)
+        $featured = Package::with(['menuItems', 'courseChoices'])->where('is_active', 1)
             ->where('is_featured', true)
             ->orderByDesc('featured_at')
             ->orderBy('package_id')
             ->get();
 
         $ranked = function (?int $days) {
-            return Package::where('is_active', 1)
+            return Package::with(['menuItems', 'courseChoices'])->where('is_active', 1)
                 ->withCount(['bookings as booking_count' => function ($q) use ($days) {
                     $q->where('status', '!=', 'cancelled');
                     if ($days) {

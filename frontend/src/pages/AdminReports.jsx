@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
 import { Alert, EmptyState, Modal, Skeleton, StatusPill } from '../components/ui';
 
@@ -40,20 +40,24 @@ export default function AdminReports() {
   const [selected, setSelected] = useState(null);
   const [edit, setEdit] = useState({ status: '', assigned_to: '', response: '', note: '' });
   const [saving, setSaving] = useState(false);
+  const reqId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++reqId.current;
     const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
     setLoading(true);
     try {
       const data = await api(`/admin/reports?${params}`);
+      if (id !== reqId.current) return;
       setReports(data.reports);
       setStaff(data.staff);
       setCounts(data.counts || {});
       setRatingSummary(data.rating_summary || { average: null, count: 0 });
     } catch (err) {
+      if (id !== reqId.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (id === reqId.current) setLoading(false);
     }
   }, [filters]);
 
@@ -176,7 +180,7 @@ export default function AdminReports() {
         onClose={() => { setSelected(null); setError(''); }}
         footer={
           <>
-            <button type="button" className="ce-btn ce-btn-outline" onClick={() => setSelected(null)}>Close</button>
+            <button type="button" className="ce-btn ce-btn-outline" onClick={() => { setSelected(null); setError(''); }}>Close</button>
             <button type="button" className="ce-btn ce-btn-gold" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
           </>
         }

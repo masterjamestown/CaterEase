@@ -33,10 +33,12 @@ export default function AdminOverview() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadData = () => {
     setLoading(true);
     setError('');
+    setRefreshKey(k => k + 1);
     api('/admin/overview')
       .then(setData)
       .catch(err => setError(err.message))
@@ -87,7 +89,7 @@ export default function AdminOverview() {
         </div>
       </div>
 
-      <AnalyticsDashboard endpoint="/admin/analytics" />
+      <AnalyticsDashboard endpoint="/admin/analytics" refreshKey={refreshKey} />
 
       <div className="ov-section-head">
         <h2>All-time snapshot</h2>
@@ -127,7 +129,7 @@ export default function AdminOverview() {
                   <div className="ov-status-row" key={row.status}>
                     <span className="ov-status-name">{prettyStatus(row.status)}</span>
                     <div className="ov-status-track">
-                      <div className={`ov-status-fill ${row.status}`} style={{ width: `${width}%`, backgroundColor: '#183e31' }} />
+                      <div className={`ov-status-fill ${row.status}`} style={{ width: `${width}%`, backgroundColor: 'var(--chart-booking)' }} />
                     </div>
                     <span className="ov-status-count">{total}</span>
                   </div>
@@ -158,7 +160,7 @@ export default function AdminOverview() {
                     </div>
                     <div className="ov-event-body">
                       <h3>{event.package_name}</h3>
-                      <p>{event.event_time} · {guestLabel(event.guest_count)} · {event.venue}</p>
+                      <p>{event.event_time} · {guestLabel(event.guest_count)} · {event.full_address || event.venue}</p>
                     </div>
                   </div>
                 );
