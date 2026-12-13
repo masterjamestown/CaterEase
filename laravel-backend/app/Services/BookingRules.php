@@ -159,7 +159,7 @@ class BookingRules
         }
 
         $landmark = self::text($input, 'landmark');
-        if ($landmark !== null && mb_strlen($landmark) > 255) {
+        if ($landmark === null || mb_strlen($landmark) > 255) {
             return ['error' => 'Keep the landmark under 255 characters.'];
         }
 

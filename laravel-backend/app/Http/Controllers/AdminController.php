@@ -11,6 +11,7 @@ use App\Services\MenuChoices;
 use App\Models\Booking;
 use App\Models\User;
 use App\Support\Input;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -106,23 +107,28 @@ class AdminController extends Controller
 
     public function createPackage(Request $request)
     {
-        $name = trim($request->input('name', ''));
-        $description = trim($request->input('description', ''));
-        $price = (float) $request->input('price_per_guest');
-        $minGuests = (int) $request->input('minimum_guests');
+        $name = Input::text($request->input('name'));
+        $description = Input::text($request->input('description'));
+        $price = Input::positiveNumber($request->input('price_per_guest'));
+        $minGuests = Input::positiveInt($request->input('minimum_guests'));
         $maxGuestsInput = $request->input('maximum_guests');
-        $maxGuests = $maxGuestsInput === null || $maxGuestsInput === '' ? null : (int) $maxGuestsInput;
+        $maxGuests = Input::blank($maxGuestsInput) ? null : Input::positiveInt($maxGuestsInput);
+        if (!Input::blank($maxGuestsInput) && $maxGuests === null) {
+            return response()->json(['error' => 'Please enter valid package details.'], 400);
+        }
+
+        if ($name === null || $description === null || $price === null || $minGuests === null ||
+            strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
+            $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
+            return response()->json(['error' => 'Please enter valid package details.'], 400);
+        }
+
         // A minimum above the booking-wide guest limit would make the package unbookable.
         if ($minGuests > config('caterease.booking.max_guests')) {
             return response()->json(['error' => 'Minimum guests cannot be more than ' . config('caterease.booking.max_guests') . '.'], 400);
         }
         if ($maxGuests !== null && ($maxGuests < $minGuests || $maxGuests > config('caterease.booking.max_guests'))) {
             return response()->json(['error' => 'Maximum guests must be at least the minimum and at most ' . config('caterease.booking.max_guests') . '.'], 400);
-        }
-
-        if (strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
-            $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
-            return response()->json(['error' => 'Please enter valid package details.'], 400);
         }
 
         $menu = $this->parseMenu($request) ?? ['menu' => [], 'limits' => []];
@@ -136,20 +142,27 @@ class AdminController extends Controller
 
         $isHalal = $request->boolean('is_halal');
 
-        $package = DB::transaction(function () use ($name, $description, $price, $minGuests, $maxGuests, $menu, $isHalal) {
-            $package = Package::create([
-                'name' => $name,
-                'description' => $description,
-                'price_per_guest' => number_format($price, 2, '.', ''),
-                'minimum_guests' => $minGuests,
-                'maximum_guests' => $maxGuests,
-                'is_active' => 1,
-                'is_halal' => $isHalal,
-            ]);
-            $this->saveMenu($package, $menu);
+        try {
+            $package = DB::transaction(function () use ($name, $description, $price, $minGuests, $maxGuests, $menu, $isHalal) {
+                $package = Package::create([
+                    'name' => $name,
+                    'description' => $description,
+                    'price_per_guest' => number_format($price, 2, '.', ''),
+                    'minimum_guests' => $minGuests,
+                    'maximum_guests' => $maxGuests,
+                    'is_active' => 1,
+                    'is_halal' => $isHalal,
+                ]);
+                $this->saveMenu($package, $menu);
 
-            return $package;
-        });
+                return $package;
+            });
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return response()->json(['error' => 'Package name already exists.'], 409);
+            }
+            throw $e;
+        }
 
         return response()->json(['package_id' => $package->package_id, 'message' => 'Package created.'], 201);
     }
@@ -161,12 +174,22 @@ class AdminController extends Controller
             return response()->json(['error' => 'Package not found.'], 404);
         }
 
-        $name = trim($request->input('name', ''));
-        $description = trim($request->input('description', ''));
-        $price = (float) $request->input('price_per_guest');
-        $minGuests = (int) $request->input('minimum_guests');
+        $name = Input::text($request->input('name'));
+        $description = Input::text($request->input('description'));
+        $price = Input::positiveNumber($request->input('price_per_guest'));
+        $minGuests = Input::positiveInt($request->input('minimum_guests'));
         $maxGuestsInput = $request->input('maximum_guests');
-        $maxGuests = $maxGuestsInput === null || $maxGuestsInput === '' ? null : (int) $maxGuestsInput;
+        $maxGuests = Input::blank($maxGuestsInput) ? null : Input::positiveInt($maxGuestsInput);
+        if (!Input::blank($maxGuestsInput) && $maxGuests === null) {
+            return response()->json(['error' => 'Please enter valid package details.'], 400);
+        }
+
+        if ($name === null || $description === null || $price === null || $minGuests === null ||
+            strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
+            $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
+            return response()->json(['error' => 'Please enter valid package details.'], 400);
+        }
+
         // A minimum above the booking-wide guest limit would make the package unbookable.
         if ($minGuests > config('caterease.booking.max_guests')) {
             return response()->json(['error' => 'Minimum guests cannot be more than ' . config('caterease.booking.max_guests') . '.'], 400);
@@ -175,37 +198,39 @@ class AdminController extends Controller
             return response()->json(['error' => 'Maximum guests must be at least the minimum and at most ' . config('caterease.booking.max_guests') . '.'], 400);
         }
 
-        if (strlen($name) < 2 || strlen($name) > 120 || strlen($description) < 5 || strlen($description) > 4000 ||
-            $price <= 0 || $price > 99999999 || $minGuests < 1 || $minGuests > 100000) {
-            return response()->json(['error' => 'Please enter valid package details.'], 400);
-        }
-
         // Leaving menu_items out keeps the current menu; sending a list replaces it.
         $menu = $this->parseMenu($request);
         if (is_string($menu)) {
             return response()->json(['error' => $menu], 400);
         }
 
-        if (Package::where('name', $name)->where('package_id', '!=', $id)->exists()) {
+        if (Package::where('name', $name)->where('package_id', '!=', $package->package_id)->exists()) {
             return response()->json(['error' => 'Another package with this name already exists.'], 409);
         }
 
         // Leaving is_halal out keeps the current setting.
         $isHalal = $request->has('is_halal') ? $request->boolean('is_halal') : (bool) $package->is_halal;
 
-        DB::transaction(function () use ($package, $name, $description, $price, $minGuests, $maxGuests, $menu, $isHalal) {
-            $package->name = $name;
-            $package->is_halal = $isHalal;
-            $package->description = $description;
-            $package->price_per_guest = number_format($price, 2, '.', '');
-            $package->minimum_guests = $minGuests;
-            $package->maximum_guests = $maxGuests;
-            $package->save();
+        try {
+            DB::transaction(function () use ($package, $name, $description, $price, $minGuests, $maxGuests, $menu, $isHalal) {
+                $package->name = $name;
+                $package->is_halal = $isHalal;
+                $package->description = $description;
+                $package->price_per_guest = number_format($price, 2, '.', '');
+                $package->minimum_guests = $minGuests;
+                $package->maximum_guests = $maxGuests;
+                $package->save();
 
-            if ($menu !== null) {
-                $this->saveMenu($package, $menu);
+                if ($menu !== null) {
+                    $this->saveMenu($package, $menu);
+                }
+            });
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return response()->json(['error' => 'Another package with this name already exists.'], 409);
             }
-        });
+            throw $e;
+        }
 
         return response()->json(['message' => 'Package updated successfully.']);
     }
@@ -217,12 +242,19 @@ class AdminController extends Controller
             return response()->json(['error' => 'Package not found.'], 404);
         }
 
-        $hasBookings = Booking::where('package_id', $id)->exists();
+        $hasBookings = Booking::where('package_id', $package->package_id)->exists();
         if ($hasBookings) {
             return response()->json(['error' => 'Cannot delete this package because it has existing bookings. Hide it instead.'], 400);
         }
 
-        $package->delete();
+        try {
+            $package->delete();
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return response()->json(['error' => 'Cannot delete this package because it has existing bookings. Hide it instead.'], 400);
+            }
+            throw $e;
+        }
         return response()->json(['message' => 'Package deleted successfully.']);
     }
 
@@ -407,23 +439,31 @@ class AdminController extends Controller
             return response()->json(['error' => 'You cannot delete your own account.'], 400);
         }
 
-        $hasBookings = Booking::where('customer_id', $id)->exists();
+        $targetId = $user->user_id;
+        $hasBookings = Booking::where('customer_id', $targetId)->exists();
         if ($hasBookings) {
             return response()->json(['error' => 'Cannot delete this user because they have existing bookings.'], 400);
         }
 
-        $hasHistory = AccountViolation::where('user_id', $id)
-                ->orWhere('reviewed_by', $id)
-                ->orWhere('lifted_by', $id)
-                ->orWhere('appeal_reviewed_by', $id)
+        $hasHistory = AccountViolation::where('user_id', $targetId)
+                ->orWhere('reviewed_by', $targetId)
+                ->orWhere('lifted_by', $targetId)
+                ->orWhere('appeal_reviewed_by', $targetId)
                 ->exists()
-            || FeedbackReport::where('customer_id', $id)->orWhere('assigned_to', $id)->exists()
-            || FeedbackReportAction::where('user_id', $id)->exists();
+            || FeedbackReport::where('customer_id', $targetId)->orWhere('assigned_to', $targetId)->exists()
+            || FeedbackReportAction::where('user_id', $targetId)->exists();
         if ($hasHistory) {
             return response()->json(['error' => 'Cannot delete this user because they have feedback, report, or account-violation history.'], 400);
         }
 
-        $user->delete();
+        try {
+            $user->delete();
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return response()->json(['error' => 'Cannot delete this user because they have related records.'], 400);
+            }
+            throw $e;
+        }
 
         return response()->json(['message' => 'User deleted successfully.']);
     }

@@ -73,7 +73,11 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    api(`/packages/discovery?window=${pickWindow}`).then(setDiscovery).catch(() => setDiscovery(null));
+    let active = true;
+    api(`/packages/discovery?window=${pickWindow}`)
+      .then(res => { if (active) setDiscovery(res); })
+      .catch(() => { if (active) setDiscovery(null); });
+    return () => { active = false; };
   }, [pickWindow]);
 
   const [liveTestimonials, setLiveTestimonials] = useState([]);
@@ -138,7 +142,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main>
+      <div className="ce-main">
         <section className="ce-section ce-gallery-section" id="gallery">
           <div className="ce-container">
             <span className="ce-eyebrow">EXPLORE OUR GALLERY!!!</span>
@@ -316,7 +320,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-      </main>
+      </div>
 
       <footer className="ce-footer">
         <div className="ce-container">

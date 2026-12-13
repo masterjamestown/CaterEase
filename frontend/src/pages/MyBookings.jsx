@@ -117,6 +117,22 @@ export default function MyBookings() {
   const editPackage = editing ? packages.find(p => p.package_id === editing.package_id) : null;
   const editHasChoices = Boolean(editPackage) && hasChoices(editPackage.menu_items, editPackage.course_choices);
 
+  // If the customer opened Edit before /packages finished loading, hydrate their
+  // existing dish selections once the package menu arrives (without overwriting edits).
+  useEffect(() => {
+    if (!editing || !editPackage) return;
+    setEditForm(f => {
+      if (f.dish_choices && f.dish_choices.length > 0) return f;
+      const pickedNames = new Set((editing.dishes || []).filter(d => d.is_choice).map(d => d.name));
+      if (!pickedNames.size) return f;
+      const hydrated = menuGroups(editPackage.menu_items, editPackage.course_choices)
+        .flatMap(group => group.options)
+        .filter(dish => pickedNames.has(dish.name))
+        .map(dish => dish.menu_item_id);
+      return hydrated.length ? { ...f, dish_choices: hydrated } : f;
+    });
+  }, [editing, editPackage]);
+
   function openEdit(item) {
     // Pre-select the dishes the customer picked, if they are still options.
     const pkg = packages.find(p => p.package_id === item.package_id);
@@ -317,7 +333,14 @@ export default function MyBookings() {
               </label>
             </div>
             <label>Number of guests
-              <input type="number" required min={1} max={rules?.max_guests || 2000} value={editForm.guest_count} onChange={e => setEditForm({ ...editForm, guest_count: e.target.value })} />
+              <input
+                type="number"
+                required
+                min={editPackage?.minimum_guests || 1}
+                max={editPackage?.maximum_guests || rules?.max_guests || 2000}
+                value={editForm.guest_count}
+                onChange={e => setEditForm({ ...editForm, guest_count: e.target.value })}
+              />
             </label>
             <AddressFields
               value={editForm}
@@ -336,7 +359,17 @@ export default function MyBookings() {
               </div>
             )}
             <label>Contact number
-              <input type="tel" required value={editForm.contact_number} placeholder="e.g. 09171234567" onChange={e => setEditForm({ ...editForm, contact_number: e.target.value })} />
+              <input
+                type="tel"
+                required
+                minLength={10}
+                maxLength={20}
+                pattern="(\+?63|0)9[0-9\s\-().]{8,14}"
+                title="Philippine mobile number, e.g. 09171234567"
+                value={editForm.contact_number}
+                placeholder="e.g. 09171234567"
+                onChange={e => setEditForm({ ...editForm, contact_number: e.target.value })}
+              />
             </label>
             <label>Special requests <span className="optional">(optional)</span>
               <textarea rows={3} maxLength={1000} value={editForm.special_requests} onChange={e => setEditForm({ ...editForm, special_requests: e.target.value })} />

@@ -166,6 +166,10 @@ export default function Admin() {
     setMessage('');
     try {
       await api(`/admin/packages/${id}`, { method: 'DELETE' });
+      if (editingId === id) {
+        setEditingId(null);
+        setForm(emptyForm);
+      }
       setMessage('Package deleted successfully.');
       await load();
     } catch (err) {
@@ -173,11 +177,12 @@ export default function Admin() {
     }
   }
 
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const shownPackages = filterPackages(packages, filters);
+  const totalPages = Math.max(1, Math.ceil(shownPackages.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const indexOfLastItem = safePage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentItems = shownPackages.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(shownPackages.length / itemsPerPage);
 
   return (
     <section className="admin-page-wrapper">
@@ -189,7 +194,7 @@ export default function Admin() {
         <p className="admin-subtitle">Add new offerings and manage which packages customers can book.</p>
       </div>
 
-      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: 'var(--danger)', backgroundColor: 'var(--danger-tint)', color: 'var(--danger)', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
 
       <div className="admin-grid-layout">
@@ -250,19 +255,25 @@ export default function Admin() {
                 </div>
               ))}
               {choiceCourses(form.menu_items).map(course => (
-                <label className="admin-menu-choose" key={course.key}>
-                  <span>{course.label}: customers choose</span>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max={Math.max(1, course.options - 1)}
-                    step="1"
-                    value={form.course_choices[course.key] ?? ''}
-                    onChange={e => setForm(f => ({ ...f, course_choices: { ...f.course_choices, [course.key]: e.target.value } }))}
-                  />
-                  <span>of the {course.options} marked Pick</span>
-                </label>
+                course.options < 2 ? (
+                  <p className="optional" key={course.key} style={{ margin: 0 }}>
+                    {course.label}: mark at least 2 dishes as Pick so customers have a choice, or uncheck Pick.
+                  </p>
+                ) : (
+                  <label className="admin-menu-choose" key={course.key}>
+                    <span>{course.label}: customers choose</span>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      max={course.options - 1}
+                      step="1"
+                      value={form.course_choices[course.key] ?? ''}
+                      onChange={e => setForm(f => ({ ...f, course_choices: { ...f.course_choices, [course.key]: e.target.value } }))}
+                    />
+                    <span>of the {course.options} marked Pick</span>
+                  </label>
+                )
               ))}
               {form.menu_items.some(d => d.is_choice) && (
                 <p className="optional" style={{ margin: 0 }}>Dishes not marked Pick are always included.</p>
@@ -343,8 +354,8 @@ export default function Admin() {
                         style={{ 
                           padding: '8px 12px', 
                           fontSize: '0.75rem', 
-                          color: item.bookings_count > 0 ? '#ccc' : '#914c49', 
-                          borderColor: item.bookings_count > 0 ? '#eee' : '#f5e0dc',
+                          color: item.bookings_count > 0 ? 'var(--text-muted)' : 'var(--danger)', 
+                          borderColor: item.bookings_count > 0 ? 'var(--line)' : 'var(--danger-tint)',
                           cursor: item.bookings_count > 0 ? 'not-allowed' : 'pointer',
                           opacity: item.bookings_count > 0 ? 0.6 : 1
                         }} 
@@ -364,13 +375,13 @@ export default function Admin() {
 
           {totalPages > 1 && (
             <div className="pagination">
-              <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+              <button onClick={() => setCurrentPage(Math.max(safePage - 1, 1))} disabled={safePage === 1}>Previous</button>
               {[...Array(totalPages)].map((_, i) => (
-                <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+                <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={safePage === i + 1 ? 'active' : ''}>
                   {i + 1}
                 </button>
               ))}
-              <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
+              <button onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))} disabled={safePage === totalPages}>Next</button>
             </div>
           )}
         </div>

@@ -300,6 +300,11 @@ class BookingController extends Controller
 
             $eventDate = Carbon::createFromFormat('Y-m-d', substr((string) $booking->event_date, 0, 10), config('app.timezone'))->startOfDay();
             $cutoffDays = BookingRules::config('cancellation_cutoff_days');
+            if ($booking->status === 'pending' && $eventDate->lte(BookingRules::today())) {
+                return ['response' => response()->json([
+                    'error' => 'Bookings cannot be cancelled online on or after the event date. Please submit a booking problem report so our team can help.',
+                ], 400)];
+            }
             if ($booking->status === 'confirmed' && BookingRules::today()->diffInDays($eventDate, false) < $cutoffDays) {
                 return ['response' => response()->json([
                     'error' => "Confirmed bookings can only be cancelled online up to {$cutoffDays} days before the event. Please submit a booking problem report so our team can help.",
@@ -341,7 +346,12 @@ class BookingController extends Controller
                 return response()->json(['error' => 'This booking cannot be paid online.'], 400);
             }
 
-            $existingPayment = Payment::where('booking_id', $id)
+            $eventDate = Carbon::createFromFormat('Y-m-d', substr((string) $booking->event_date, 0, 10), config('app.timezone'))->startOfDay();
+            if ($eventDate->lt(BookingRules::today())) {
+                return response()->json(['error' => 'Past bookings cannot be paid online.'], 400);
+            }
+
+            $existingPayment = Payment::where('booking_id', $booking->booking_id)
                 ->where('status', 'paid')
                 ->exists();
 
@@ -350,7 +360,7 @@ class BookingController extends Controller
             }
 
             Payment::create([
-                'booking_id'     => $id,
+                'booking_id'     => $booking->booking_id,
                 'amount'         => $booking->quoted_total,
                 'payment_method' => 'Online',
                 'status'         => 'paid',

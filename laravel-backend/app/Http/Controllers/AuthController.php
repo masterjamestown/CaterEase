@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\AccountStanding;
 use App\Support\Input;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -34,12 +35,19 @@ class AuthController extends Controller
             return response()->json(['error' => 'This email is already registered.'], 409);
         }
 
-        $user = User::create([
-            'full_name' => $fullName,
-            'email' => $email,
-            'password_hash' => Hash::make($password),
-            'role' => 'customer',
-        ]);
+        try {
+            $user = User::create([
+                'full_name' => $fullName,
+                'email' => $email,
+                'password_hash' => Hash::make($password),
+                'role' => 'customer',
+            ]);
+        } catch (QueryException $e) {
+            if ((string) $e->getCode() === '23000') {
+                return response()->json(['error' => 'This email is already registered.'], 409);
+            }
+            throw $e;
+        }
 
         // Registration does not sign the customer in; they log in with the new account.
         return response()->json([

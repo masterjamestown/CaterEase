@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\Input;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,7 @@ class AnalyticsController extends Controller
         if (!is_string($type)) {
             return 'Choose a daily, weekly, monthly, yearly, or custom period.';
         }
-        if ($anchorInput !== null && (!is_string($anchorInput) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $anchorInput))) {
+        if ($anchorInput !== null && Input::validDate($anchorInput) === null) {
             return 'Use the YYYY-MM-DD format for dates.';
         }
         $anchor = $anchorInput ? Carbon::createFromFormat('Y-m-d', $anchorInput, $tz) : now($tz);
@@ -65,10 +66,7 @@ class AnalyticsController extends Controller
             case 'custom':
                 $fromInput = $request->query('from');
                 $toInput = $request->query('to');
-                if (
-                    !is_string($fromInput) || !is_string($toInput)
-                    || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromInput) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $toInput)
-                ) {
+                if (Input::validDate($fromInput) === null || Input::validDate($toInput) === null) {
                     return 'Choose a start and end date for the custom range.';
                 }
                 $from = Carbon::createFromFormat('Y-m-d', $fromInput, $tz)->startOfDay();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDateTime, prettyStatus } from '../api';
 import { Alert, EmptyState, Modal, Skeleton, StatCards, StatusPill } from '../components/ui';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -65,17 +65,21 @@ export default function AdminViolations() {
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const reqId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++reqId.current;
     setLoading(true);
     try {
       const data = await api(`/admin/violations${tab ? `?status=${tab}` : ''}`);
+      if (id !== reqId.current) return;
       setViolations(data.violations);
       setCounts(data.counts);
     } catch (err) {
+      if (id !== reqId.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (id === reqId.current) setLoading(false);
     }
   }, [tab]);
 
@@ -216,10 +220,10 @@ export default function AdminViolations() {
       <Modal
         open={Boolean(modal)}
         title={modal ? titles[modal.type] : ''}
-        onClose={() => setModal(null)}
+        onClose={() => { setModal(null); setError(''); }}
         footer={
           <>
-            <button type="button" className="ce-btn ce-btn-outline" onClick={() => setModal(null)}>Cancel</button>
+            <button type="button" className="ce-btn ce-btn-outline" onClick={() => { setModal(null); setError(''); }}>Cancel</button>
             <button type="submit" form="violation-form" className="ce-btn ce-btn-gold" disabled={saving}>{saving ? 'Saving…' : 'Confirm'}</button>
           </>
         }

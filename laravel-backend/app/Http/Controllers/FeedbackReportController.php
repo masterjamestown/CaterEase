@@ -215,10 +215,10 @@ class FeedbackReportController extends Controller
         if (($status = $request->query('status')) && in_array($status, FeedbackReport::STATUSES, true)) {
             $query->where('status', $status);
         }
-        if (($from = $request->query('from')) && is_string($from) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+        if (($from = Input::validDate($request->query('from'))) !== null) {
             $query->where('created_at', '>=', $from . ' 00:00:00');
         }
-        if (($to = $request->query('to')) && is_string($to) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+        if (($to = Input::validDate($request->query('to'))) !== null) {
             $query->where('created_at', '<=', $to . ' 23:59:59');
         }
 

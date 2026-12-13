@@ -54,7 +54,11 @@ export default function Feedback() {
     setError('');
     setMessage('');
     try {
-      const payload = { ...form, rating: form.rating || null, booking_id: form.booking_id || null };
+      const payload = {
+        ...form,
+        rating: form.category === 'feedback' ? (form.rating || null) : null,
+        booking_id: (form.category === 'booking_issue' || form.category === 'complaint') ? (form.booking_id || null) : null,
+      };
       const res = await api('/reports', { method: 'POST', body: JSON.stringify(payload) });
       setMessage(res.message);
       setForm(empty);
@@ -83,7 +87,18 @@ export default function Feedback() {
             <legend>What is this about?</legend>
             {CATEGORIES.map(c => (
               <label key={c.id} className={`fb-chip ${form.category === c.id ? 'is-active' : ''}`}>
-                <input type="radio" name="category" value={c.id} checked={form.category === c.id} onChange={() => setForm({ ...form, category: c.id })} />
+                <input
+                  type="radio"
+                  name="category"
+                  value={c.id}
+                  checked={form.category === c.id}
+                  onChange={() => setForm(f => ({
+                    ...f,
+                    category: c.id,
+                    rating: c.id === 'feedback' ? f.rating : 0,
+                    booking_id: (c.id === 'booking_issue' || c.id === 'complaint') ? f.booking_id : '',
+                  }))}
+                />
                 {c.label}
               </label>
             ))}

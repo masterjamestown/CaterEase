@@ -30,6 +30,32 @@ class Input
         return $int === false ? null : $int;
     }
 
+    /** A strictly positive number ("450.50" or 450), or null for bools/arrays/non-numeric strings. */
+    public static function positiveNumber(mixed $value): ?float
+    {
+        if (is_bool($value) || (!is_int($value) && !is_float($value) && !is_string($value))) {
+            return null;
+        }
+        $raw = is_string($value) ? trim($value) : $value;
+        if (!is_numeric($raw)) {
+            return null;
+        }
+        $num = (float) $raw;
+
+        return (is_finite($num) && $num > 0) ? $num : null;
+    }
+
+    /** A real calendar date in YYYY-MM-DD format, or null. */
+    public static function validDate(mixed $value): ?string
+    {
+        if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $value));
+
+        return checkdate($m, $d, $y) ? $value : null;
+    }
+
     /** True when an optional field was left out or sent empty. */
     public static function blank(mixed $value): bool
     {

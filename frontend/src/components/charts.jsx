@@ -17,15 +17,15 @@ function compact(value) {
   return value.toLocaleString();
 }
 
-function useWidth() {
+function useWidth(active = true) {
   const ref = useRef(null);
   const [width, setWidth] = useState(600);
   useEffect(() => {
-    if (!ref.current || !('ResizeObserver' in window)) return undefined;
+    if (!active || !ref.current || !('ResizeObserver' in window)) return undefined;
     const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, entry.contentRect.width)));
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, []);
+  }, [active]);
   return [ref, width];
 }
 
@@ -34,9 +34,11 @@ function useWidth() {
  * One series only, so the title names it and no legend box is drawn.
  */
 export function TrendChart({ data, valueKey, type = 'column', color, formatValue = v => v.toLocaleString(), title, loading }) {
-  const [wrapRef, width] = useWidth();
-  const [hover, setHover] = useState(null);
   const [showTable, setShowTable] = useState(false);
+  const [wrapRef, width] = useWidth(!showTable);
+  const [hover, setHover] = useState(null);
+
+  useEffect(() => { setHover(null); }, [data]);
 
   const values = data.map(d => Number(d[valueKey]) || 0);
   const max = niceMax(Math.max(0, ...values));
@@ -95,10 +97,10 @@ export function TrendChart({ data, valueKey, type = 'column', color, formatValue
               <>
                 <path d={areaPath} fill={color} opacity="0.1" />
                 <path d={linePath} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className="chart-line" />
-                {hover !== null && (
+                {hover !== null && hover < values.length && (
                   <>
                     <line x1={xCenter(hover)} x2={xCenter(hover)} y1={PAD.top} y2={PAD.top + innerH} className="chart-crosshair" />
-                    <circle cx={xCenter(hover)} cy={y(values[hover])} r="5" fill={color} stroke="#fff" strokeWidth="2" />
+                    <circle cx={xCenter(hover)} cy={y(values[hover])} r="5" fill={color} stroke="var(--card-white)" strokeWidth="2" />
                   </>
                 )}
               </>

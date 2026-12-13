@@ -22,7 +22,7 @@ export default function AdminUsers() {
 
   const loadUsers = () => {
     setLoading(true);
-    api('/admin/users')
+    return api('/admin/users')
       .then(setUsers)
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
@@ -101,11 +101,12 @@ export default function AdminUsers() {
     }
   }
 
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const shownUsers = roleFilter ? users.filter(u => u.role === roleFilter) : users;
+  const totalPages = Math.max(1, Math.ceil(shownUsers.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const indexOfLastItem = safePage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentItems = shownUsers.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(shownUsers.length / itemsPerPage);
 
   const roleCount = role => users.filter(u => u.role === role).length;
   const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -122,7 +123,7 @@ export default function AdminUsers() {
         <p className="admin-subtitle">Manage system access and promote customers to staff or admin roles.</p>
       </div>
 
-      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: 'var(--danger)', backgroundColor: 'var(--danger-tint)', color: 'var(--danger)', marginBottom: '20px' }} role="alert">{error}</div>}
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }} role="status">{message}</div>}
 
       {!loading && users.length > 0 && (
@@ -226,13 +227,13 @@ export default function AdminUsers() {
 
       {!loading && totalPages > 1 && (
         <div className="pagination">
-          <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+          <button onClick={() => setCurrentPage(Math.max(safePage - 1, 1))} disabled={safePage === 1}>Previous</button>
           {[...Array(totalPages)].map((_, i) => (
-            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={safePage === i + 1 ? 'active' : ''}>
               {i + 1}
             </button>
           ))}
-          <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
+          <button onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))} disabled={safePage === totalPages}>Next</button>
         </div>
       )}
 

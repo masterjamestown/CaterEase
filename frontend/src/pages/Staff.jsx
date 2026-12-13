@@ -114,10 +114,11 @@ export default function Staff() {
     return matchesTab && matchesSearch;
   });
 
-  const indexOfLastItem = currentPage * itemsPerPage;
+  const totalPages = Math.max(1, Math.ceil(filteredBookings.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const indexOfLastItem = safePage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentItems = filteredBookings.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
 
   return (
     <section className="staff-page-wrapper">
@@ -130,7 +131,7 @@ export default function Staff() {
       </div>
 
       {message && <div className="ce-alert-success" style={{ marginBottom: '20px' }}>{message}</div>}
-      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: '#914c49', backgroundColor: '#f5e0dc', color: '#914c49', marginBottom: '20px' }} role="alert">{error}</div>}
+      {error && <div ref={errorRef} className="auth-status-banner" style={{ borderLeftColor: 'var(--danger)', backgroundColor: 'var(--danger-tint)', color: 'var(--danger)', marginBottom: '20px' }} role="alert">{error}</div>}
 
       <div className="ui-toolbar-card">
         <div className="ui-toolbar-search">
@@ -273,7 +274,7 @@ export default function Staff() {
                 ) : item.payment_status === 'refunded' ? (
                   <span className="status status-cancelled">REFUNDED</span>
                 ) : item.status === 'cancelled' ? (
-                  <span className="status status-pending" style={{ background: '#f3eee5', color: '#86715d' }}>UNPAID</span>
+                  <span className="status status-pending" style={{ background: 'var(--surface-subtle)', color: 'var(--text-muted)' }}>UNPAID</span>
                 ) : (
                   <button
                     className="ce-btn ce-btn-gold"
@@ -292,13 +293,13 @@ export default function Staff() {
 
       {totalPages > 1 && (
         <div className="pagination">
-          <button onClick={() => setCurrentPage(p => Math.max(p - 1, 1))} disabled={currentPage === 1}>Previous</button>
+          <button onClick={() => setCurrentPage(Math.max(safePage - 1, 1))} disabled={safePage === 1}>Previous</button>
           {[...Array(totalPages)].map((_, i) => (
-            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={currentPage === i + 1 ? 'active' : ''}>
+            <button key={i + 1} onClick={() => setCurrentPage(i + 1)} className={safePage === i + 1 ? 'active' : ''}>
               {i + 1}
             </button>
           ))}
-          <button onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>Next</button>
+          <button onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))} disabled={safePage === totalPages}>Next</button>
         </div>
       )}
     </section>

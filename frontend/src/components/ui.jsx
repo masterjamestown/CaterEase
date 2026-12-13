@@ -34,25 +34,36 @@ export function Skeleton({ variant = 'cards', count = 3, label = 'Loading…' })
     <div className={`ui-skel ui-skel-${variant}`} role="status" aria-live="polite">
       <span className="ui-sr-only">{label}</span>
       {Array.from({ length: count }, (_, i) => (
-        <div className="ui-skel-item" key={i} aria-hidden="true">
+        <div className="ui-skel-item" key={i} style={{ '--skel-delay': `${Math.min(i, 6) * 90}ms` }} aria-hidden="true">
           {variant === 'cards' && (<>
-            <span className="ui-skel-bar ui-skel-w30" />
-            <span className="ui-skel-bar ui-skel-title" />
-            <span className="ui-skel-bar ui-skel-w80" />
-            <span className="ui-skel-bar ui-skel-w60" />
-            <span className="ui-skel-bar ui-skel-w40" />
+            <div className="ui-skel-media" />
+            <div className="ui-skel-body">
+              <span className="ui-skel-bar ui-skel-eyebrow ui-skel-w30" />
+              <span className="ui-skel-bar ui-skel-title" />
+              <span className="ui-skel-bar ui-skel-w90" />
+              <span className="ui-skel-bar ui-skel-w65" />
+              <div className="ui-skel-foot">
+                <span className="ui-skel-bar ui-skel-w35" />
+                <span className="ui-skel-pill" />
+              </div>
+            </div>
           </>)}
           {variant === 'rows' && (<>
             <span className="ui-skel-dot" />
-            <span className="ui-skel-bar ui-skel-w60" />
-            <span className="ui-skel-bar ui-skel-w20" />
+            <div className="ui-skel-stack">
+              <span className="ui-skel-bar ui-skel-w60" />
+              <span className="ui-skel-bar ui-skel-sm ui-skel-w35" />
+            </div>
+            <span className="ui-skel-pill" />
           </>)}
           {variant === 'stats' && (<>
-            <span className="ui-skel-bar ui-skel-w40" />
-            <span className="ui-skel-bar ui-skel-title" />
-            <span className="ui-skel-bar ui-skel-w60" />
+            <span className="ui-skel-bar ui-skel-eyebrow ui-skel-w45" />
+            <span className="ui-skel-bar ui-skel-metric" />
+            <span className="ui-skel-bar ui-skel-sm ui-skel-w60" />
           </>)}
-          {variant === 'lines' && <span className="ui-skel-bar ui-skel-w80" />}
+          {variant === 'lines' && (
+            <span className={`ui-skel-bar ${i % 3 === 0 ? 'ui-skel-w90' : i % 3 === 1 ? 'ui-skel-w70' : 'ui-skel-w50'}`} />
+          )}
         </div>
       ))}
     </div>
@@ -184,6 +195,8 @@ export function StatusPill({ status, label }) {
   return <span className={`ui-pill ui-pill-${status}`}>{label || prettyStatus(status)}</span>;
 }
 
+const modalStack = [];
+
 export function Modal({ open, title, onClose, children, footer, wide = false }) {
   const panelRef = useRef(null);
 
@@ -203,13 +216,21 @@ export function Modal({ open, title, onClose, children, footer, wide = false }) 
   useEffect(() => {
     if (!open) return undefined;
     const opener = openerRef.current;
-    const onKey = e => { if (e.key === 'Escape') onCloseRef.current?.(); };
+    const token = Symbol('modal');
+    modalStack.push(token);
+    const onKey = e => {
+      if (e.key === 'Escape' && modalStack[modalStack.length - 1] === token) {
+        onCloseRef.current?.();
+      }
+    };
     window.addEventListener('keydown', onKey);
     // Keep an autoFocus control's focus; otherwise focus the dialog itself.
     if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
       panelRef.current.focus();
     }
     return () => {
+      const idx = modalStack.indexOf(token);
+      if (idx !== -1) modalStack.splice(idx, 1);
       window.removeEventListener('keydown', onKey);
       if (opener && document.contains(opener)) opener.focus?.();
     };

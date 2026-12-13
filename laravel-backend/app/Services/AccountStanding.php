@@ -167,13 +167,23 @@ class AccountStanding
 
     public static function dismiss(User $admin, AccountViolation $violation, string $reason): AccountViolation
     {
-        $violation->fill([
+        $updates = [
             'status' => 'dismissed',
             'action_reason' => $reason,
             'restriction_lifted_at' => $violation->isActiveRestriction() ? now() : $violation->restriction_lifted_at,
             'reviewed_by' => $admin->user_id,
             'reviewed_at' => now(),
-        ])->save();
+        ];
+
+        // Clear any pending customer appeal so dismissing a violation does not leave it orphaned.
+        if ($violation->appeal_status === 'pending') {
+            $updates['appeal_status'] = 'approved';
+            $updates['appeal_response'] = $reason;
+            $updates['appeal_reviewed_at'] = now();
+            $updates['appeal_reviewed_by'] = $admin->user_id;
+        }
+
+        $violation->fill($updates)->save();
 
         self::notify($violation, 'dismissed');
 

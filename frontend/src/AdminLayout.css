@@ -115,8 +115,8 @@
 }
 
 .al-nav-link.active {
-  background: var(--forest-green);
-  color: #fff;
+  background: var(--brand-surface);
+  color: var(--on-brand);
   font-weight: 600;
   box-shadow: 0 6px 16px rgba(24, 62, 49, 0.18);
 }
@@ -166,8 +166,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--forest-green);
-  color: #fff;
+  background: var(--brand-surface);
+  color: var(--on-brand);
   font-weight: 700;
   font-size: 0.95rem;
   flex-shrink: 0;
@@ -223,7 +223,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px 32px;
-  background: rgba(249, 248, 243, 0.86);
+  background: var(--surface-glass);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);

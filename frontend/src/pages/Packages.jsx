@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import PackageCard from '../components/PackageCard';
 import PackageFilterBar, { emptyPackageFilters, filterPackages } from '../components/PackageFilters';
-import { Reveal } from '../components/ui';
+import { Reveal, Skeleton } from '../components/ui';
 
 const PER_PAGE = 4;
 
@@ -52,7 +52,7 @@ export default function Packages() {
           <div ref={gridTop} className="ce-packages-anchor" />
           <PackageFilterBar filters={filters} onChange={changeFilters} shown={shown.length} total={packages.length} />
 
-          {loading && <div className="ce-skeleton-grid" aria-label="Loading packages">{[0, 1, 2].map(i => <div key={i} className="ce-skeleton-card" />)}</div>}
+          {loading && <Skeleton variant="cards" count={4} label="Loading packages…" />}
           {error && <div className="notice warning">{error}</div>}
           {!loading && !error && !packages.length && <div className="empty">No packages are available right now. Please check back soon.</div>}
           {!loading && packages.length > 0 && !shown.length && (

@@ -111,13 +111,13 @@ class StaffController extends Controller
                 return response()->json(['error' => 'Cannot record payment for a cancelled booking.'], 400);
             }
 
-            $existing = Payment::where('booking_id', $id)->where('status', 'paid')->exists();
+            $existing = Payment::where('booking_id', $booking->booking_id)->where('status', 'paid')->exists();
             if ($existing) {
                 return response()->json(['error' => 'This booking has already been paid.'], 400);
             }
 
             Payment::create([
-                'booking_id' => $id,
+                'booking_id' => $booking->booking_id,
                 'amount' => $booking->quoted_total,
                 'payment_method' => 'Cash',
                 'status' => 'paid',
@@ -142,7 +142,7 @@ class StaffController extends Controller
                 return response()->json(['error' => 'Only cancelled bookings can be refunded.'], 400);
             }
 
-            $payment = Payment::where('booking_id', $id)->where('status', 'paid')->first();
+            $payment = Payment::where('booking_id', $booking->booking_id)->where('status', 'paid')->first();
             if (!$payment) {
                 return response()->json(['error' => 'No paid transaction found for this booking.'], 404);
             }

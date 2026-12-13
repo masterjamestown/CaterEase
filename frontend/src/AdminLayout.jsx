@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { useState, useEffect } from 'react';
 import NotificationBell from './components/NotificationBell';
 import { LoginGreeting } from './components/HeaderActions';
+import { ThemeToggle } from './ThemeContext';
 import './AdminLayout.css';
 
 const ICONS = {
@@ -142,6 +143,7 @@ export default function AdminLayout({ children }) {
             <span>{current?.label || 'Workspace'}</span>
           </div>
           <div className="al-topbar-actions">
+            <ThemeToggle />
             <NotificationBell allHref="/staff/notifications" />
             <LoginGreeting className="is-topbar" />
           </div>

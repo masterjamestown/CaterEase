@@ -7,6 +7,20 @@
     <meta name="description" content="CaterEase — Catering packages, bookings, and event management in one place." />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>CaterEase | Catering Management System</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ce-theme');
+          var theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#0f1815' : '#183e31');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

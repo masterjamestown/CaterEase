@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\Package;
 use App\Models\PackageMenuItem;
+use App\Support\Input;
 
 /**
  * The customer's dish picks for a booking. A package's menu has dishes that
@@ -31,8 +32,8 @@ class MenuChoices
 
         $picked = [];
         foreach ($input as $value) {
-            $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            if ($id === false || isset($picked[$id])) {
+            $id = Input::positiveInt($value);
+            if ($id === null || isset($picked[$id])) {
                 return ['error' => 'Please choose your dishes from the package menu.'];
             }
             $picked[$id] = true;
@@ -112,12 +113,12 @@ class MenuChoices
 
         $limits = [];
         foreach ($optionCounts as $course => $options) {
-            $count = filter_var($input[$course] ?? null, FILTER_VALIDATE_INT);
+            $count = Input::positiveInt($input[$course] ?? null);
             $label = self::courseLabel($course, 2);
             if ($options < 2) {
                 return "Mark at least 2 {$label} as customer picks, or none.";
             }
-            if ($count === false || $count < 1 || $count >= $options) {
+            if ($count === null || $count < 1 || $count >= $options) {
                 return "For {$label}, customers must choose between 1 and " . ($options - 1) . " of the {$options} options.";
             }
             $limits[$course] = $count;

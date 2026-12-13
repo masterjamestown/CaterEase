@@ -66,9 +66,14 @@ export default function Notifications() {
   }
 
   async function markAll() {
-    await api('/notifications/read-all', { method: 'PATCH' });
-    await load();
-    announceNotificationsChanged();
+    setError('');
+    try {
+      await api('/notifications/read-all', { method: 'PATCH' });
+      await load();
+      announceNotificationsChanged();
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   function toggle(item) {

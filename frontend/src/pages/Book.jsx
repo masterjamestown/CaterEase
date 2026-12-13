@@ -155,9 +155,9 @@ export default function Book() {
                 ref={errorRef}
                 className="auth-status-banner"
                 style={{
-                  borderLeftColor: '#914c49',
-                  backgroundColor: '#f5e0dc',
-                  color: '#914c49',
+                  borderLeftColor: 'var(--danger)',
+                  backgroundColor: 'var(--danger-tint)',
+                  color: 'var(--danger)',
                   marginBottom: '10px'
                 }}
                 role="alert"
@@ -283,11 +283,11 @@ export default function Book() {
                 <span>Estimated package cost</span>
                 {baseEstimate !== null ? (
                   <>
-                    <small style={{ color: '#4a5d52', fontSize: '0.8rem' }}>
+                    <small style={{ color: 'var(--text-body)', fontSize: '0.8rem' }}>
                       Base cost: {peso(baseEstimate)}
                     </small>
                     {isWeekend && (
-                      <small style={{ color: '#bd8353', fontWeight: 'bold', fontSize: '0.8rem' }}>
+                      <small style={{ color: 'var(--warm-gold-deep)', fontWeight: 'bold', fontSize: '0.8rem' }}>
                         ⚠️ Weekend surcharge (15%): +{peso(surchargeAmount)}
                       </small>
                     )}

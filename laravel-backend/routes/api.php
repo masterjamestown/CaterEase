@@ -47,12 +47,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/bookings/mine', [BookingController::class, 'mine']);
         Route::get('/bookings/allowance', [BookingController::class, 'allowance']);
         Route::get('/bookings/rules', [BookingController::class, 'rules']);
-        Route::patch('/bookings/{id}', [BookingController::class, 'update'])->middleware('throttle:20,1');
-        Route::patch('/bookings/{id}/cancel', [BookingController::class, 'cancel'])->middleware('throttle:bookings');
-        Route::post('/bookings/{id}/pay-online', [BookingController::class, 'payOnline'])->middleware('throttle:bookings');
+        Route::patch('/bookings/{id}', [BookingController::class, 'update'])->whereNumber('id')->middleware('throttle:20,1');
+        Route::patch('/bookings/{id}/cancel', [BookingController::class, 'cancel'])->whereNumber('id')->middleware('throttle:bookings');
+        Route::post('/bookings/{id}/pay-online', [BookingController::class, 'payOnline'])->whereNumber('id')->middleware('throttle:bookings');
 
         Route::get('/account/status', [AccountController::class, 'status']);
-        Route::post('/account/violations/{id}/appeal', [AccountController::class, 'appeal']);
+        Route::post('/account/violations/{id}/appeal', [AccountController::class, 'appeal'])->whereNumber('id');
 
         Route::post('/reports', [FeedbackReportController::class, 'store'])->middleware('throttle:reports');
         Route::get('/reports/mine', [FeedbackReportController::class, 'mine']);
@@ -60,38 +60,38 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:staff,admin')->group(function () {
         Route::get('/staff/bookings', [StaffController::class, 'index']);
-        Route::patch('/staff/bookings/{id}/status', [StaffController::class, 'updateStatus']);
-        Route::post('/staff/bookings/{id}/pay', [StaffController::class, 'pay']);
-        Route::post('/staff/bookings/{id}/refund', [StaffController::class, 'refund']);
+        Route::patch('/staff/bookings/{id}/status', [StaffController::class, 'updateStatus'])->whereNumber('id');
+        Route::post('/staff/bookings/{id}/pay', [StaffController::class, 'pay'])->whereNumber('id');
+        Route::post('/staff/bookings/{id}/refund', [StaffController::class, 'refund'])->whereNumber('id');
         Route::get('/staff/analytics', [AnalyticsController::class, 'show']);
     });
 
     Route::middleware('role:staff')->group(function () {
         Route::get('/staff/reports', [FeedbackReportController::class, 'staffIndex']);
-        Route::patch('/staff/reports/{id}', [FeedbackReportController::class, 'staffUpdate']);
+        Route::patch('/staff/reports/{id}', [FeedbackReportController::class, 'staffUpdate'])->whereNumber('id');
     });
 
     Route::middleware('role:admin')->group(function () {
         Route::get('/admin/packages', [AdminController::class, 'packages']);
         Route::post('/admin/packages', [AdminController::class, 'createPackage']);
-        Route::put('/admin/packages/{id}', [AdminController::class, 'updatePackage']);
-        Route::delete('/admin/packages/{id}', [AdminController::class, 'destroyPackage']);
-        Route::patch('/admin/packages/{id}/visibility', [AdminController::class, 'visibility']);
-        Route::patch('/admin/packages/{id}/featured', [AdminController::class, 'featured']);
+        Route::put('/admin/packages/{id}', [AdminController::class, 'updatePackage'])->whereNumber('id');
+        Route::delete('/admin/packages/{id}', [AdminController::class, 'destroyPackage'])->whereNumber('id');
+        Route::patch('/admin/packages/{id}/visibility', [AdminController::class, 'visibility'])->whereNumber('id');
+        Route::patch('/admin/packages/{id}/featured', [AdminController::class, 'featured'])->whereNumber('id');
         Route::get('/admin/overview', [AdminController::class, 'overview']);
         Route::get('/admin/analytics', [AnalyticsController::class, 'show']);
         Route::get('/admin/users', [AdminController::class, 'users']);
-        Route::patch('/admin/users/{id}/role', [AdminController::class, 'updateUserRole']);
-        Route::delete('/admin/users/{id}', [AdminController::class, 'destroyUser']);
-        Route::post('/admin/users/{id}/reset-password', [ProfileController::class, 'adminResetPassword']);
+        Route::patch('/admin/users/{id}/role', [AdminController::class, 'updateUserRole'])->whereNumber('id');
+        Route::delete('/admin/users/{id}', [AdminController::class, 'destroyUser'])->whereNumber('id');
+        Route::post('/admin/users/{id}/reset-password', [ProfileController::class, 'adminResetPassword'])->whereNumber('id');
 
         Route::get('/admin/reports', [FeedbackReportController::class, 'adminIndex']);
-        Route::patch('/admin/reports/{id}', [FeedbackReportController::class, 'adminUpdate']);
+        Route::patch('/admin/reports/{id}', [FeedbackReportController::class, 'adminUpdate'])->whereNumber('id');
 
         Route::get('/admin/violations', [ViolationController::class, 'index']);
         Route::post('/admin/violations', [ViolationController::class, 'store']);
-        Route::patch('/admin/violations/{id}/review', [ViolationController::class, 'review']);
-        Route::patch('/admin/violations/{id}/lift', [ViolationController::class, 'lift']);
-        Route::patch('/admin/violations/{id}/appeal', [ViolationController::class, 'reviewAppeal']);
+        Route::patch('/admin/violations/{id}/review', [ViolationController::class, 'review'])->whereNumber('id');
+        Route::patch('/admin/violations/{id}/lift', [ViolationController::class, 'lift'])->whereNumber('id');
+        Route::patch('/admin/violations/{id}/appeal', [ViolationController::class, 'reviewAppeal'])->whereNumber('id');
     });
 });

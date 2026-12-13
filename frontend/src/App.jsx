@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
+import { ThemeProvider, ThemeToggle } from './ThemeContext';
 import Home from './pages/Home';
 import Packages from './pages/Packages';
 import AuthForm from './pages/AuthForm';
@@ -63,6 +64,7 @@ function Header() {
           {user ? (
             <>
               <div className="hdr-icons">
+                <ThemeToggle />
                 {user.role === 'customer' && <FeedbackButton />}
                 <NotificationBell allHref={user.role === 'customer' ? '/notifications' : '/staff/notifications'} />
                 <AccountButton to={user.role === 'customer' ? '/account' : '/staff/account'} />
@@ -71,6 +73,7 @@ function Header() {
             </>
           ) : (
             <>
+              <ThemeToggle />
               <Link className="nav-signin" to="/login">Log in</Link>
               <Link className="button small" to="/register">Get started</Link>
             </>
@@ -88,6 +91,7 @@ function PublicLayout() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ThemeProvider>
       <AuthProvider>
       <ConfirmProvider>
         <Routes>
@@ -117,6 +121,7 @@ export default function App() {
         </Routes>
       </ConfirmProvider>
       </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }
