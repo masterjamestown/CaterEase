@@ -25,6 +25,8 @@ These defaults live in `laravel-backend/config/caterease.php` and can be changed
 | Cancelling a confirmed booking online | up to 3 days before the event |
 | Weekend surcharge | 15% |
 
+**Second accounts.** The per-date limit applies per account. If a new booking has the same event date **and** the same contact number or street address (in the same barangay) as another customer's active booking, the booking still goes through, but the system records a *suspected* violation so an admin can review it under Violations and confirm or dismiss it.
+
 ## What to install
 
 1. **PHP 8.3+**
