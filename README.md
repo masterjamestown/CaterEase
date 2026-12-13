@@ -6,7 +6,7 @@ A **React + Laravel (PHP) + MySQL** full-stack application for an Information Ma
 
 - **Customer:** register and log in; browse packages (featured, top picks, most popular); book an event in Zamboanga City (barangay, street and landmark) and choose dishes where the package allows; edit a pending, unpaid booking; cancel within the policy; pay online (simulated, no real money moves); send feedback, ratings, complaints and booking problems; see notifications; manage the account name and password; view warnings and appeal them.
 - **Staff:** review bookings, move them through their statuses, record cash payments and refunds, see the customer's contact number, work on reports assigned to them, and view booking analytics (without financial figures).
-- **Admin:** everything staff can do, plus manage packages (prices, minimum and maximum guests, menus, visibility, featured), manage user roles, deactivate and reactivate user accounts, reset a user's password with a temporary one, review feedback and reports, handle account violations and appeals, and view full analytics including revenue.
+- **Admin:** everything staff can do, plus manage packages (prices, minimum and maximum guests, menus, visibility, featured), manage user roles, deactivate and reactivate user accounts, allow a customer more than one booking on the same date (for example a company booking a catering per department), reset a user's password with a temporary one, review feedback and reports, handle account violations and appeals, and view full analytics including revenue.
 
 ## Booking rules
 
@@ -20,7 +20,7 @@ These defaults live in `laravel-backend/config/caterease.php` and can be changed
 | Guests per booking | up to 2,000 (a package may set a lower maximum) |
 | New bookings per customer per day | 3 (cancelled bookings still count) |
 | Pending bookings per customer at a time | 3 |
-| Bookings per customer per event date | 1 |
+| Bookings per customer per event date | 1 (an admin can allow up to 10 for a customer who asks; that customer's daily and pending limits rise to match) |
 | Editing a pending, unpaid booking | until the day before the event |
 | Cancelling a confirmed booking online | up to 3 days before the event |
 | Weekend surcharge | 15% |
@@ -59,7 +59,7 @@ php artisan key:generate
 php artisan migrate
 ```
 
-**Do not skip `php artisan migrate`.** It adds everything `schema.sql` does not have: login tokens, booking contact numbers, featured packages, package guest limits and package menus, Zamboanga City barangays and booking addresses, notifications, account violations, feedback and reports, and user account status (active or deactivated). Migrations only add tables and columns; they never delete your data.
+**Do not skip `php artisan migrate`.** It adds everything `schema.sql` does not have: login tokens, booking contact numbers, featured packages, package guest limits and package menus, Zamboanga City barangays and booking addresses, notifications, account violations, feedback and reports, user account status (active or deactivated), and each customer's bookings-per-date limit. Migrations only add tables and columns; they never delete your data.
 
 Optionally, add the sample packages, tiered by guest capacity from 10 to 2,000 guests, each with a sample menu, plus three halal packages. Either run `database/seed.sql` in MySQL Workbench, or run `php artisan db:seed --class=PackageSeeder`.
 
