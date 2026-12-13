@@ -73,6 +73,7 @@ erDiagram
     USERS ||--o{ FEEDBACK_REPORT_ACTIONS : "performs"
     USERS ||--o{ ACCOUNT_VIOLATIONS : "receives"
     USERS |o--o{ ACCOUNT_VIOLATIONS : "reviews / lifts / reviews appeal (admin)"
+    USERS |o--o{ USERS : "deactivates (admin)"
     USERS ||--o{ NOTIFICATIONS : "receives"
 
     USERS {
@@ -81,6 +82,9 @@ erDiagram
         varchar email UK
         varchar password_hash
         varchar role "customer | staff | admin"
+        varchar status "active | deactivated"
+        datetime deactivated_at
+        bigint deactivated_by FK
         datetime created_at
     }
     ADMINS {
@@ -252,6 +256,7 @@ and each dish within a booking (`booking_dishes.booking_id` + `name`).
 | `package_course_choices.package_id` | Cascade | The choice counts are part of the package's menu. |
 | `booking_dishes.booking_id` | Cascade | The dish list belongs to its booking (bookings themselves are never deleted). |
 | `package_menu_items.package_id` | Cascade | A dish is part of its package's menu. A package with bookings cannot be deleted, so no booked menu is lost. |
+| `users.deactivated_by` | Set null | Only records which admin deactivated an account; the account itself stays. |
 | `bookings.barangay_id` | Restrict | A barangay that is the location of a booking cannot be removed. |
 | All others (bookings, payments, reports, violations) | Restrict | Bookings, payments and reviews are business records and must be kept. The app refuses to delete a user who has any. |
 

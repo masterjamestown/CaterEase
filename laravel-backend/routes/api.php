@@ -82,6 +82,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/admin/analytics', [AnalyticsController::class, 'show']);
         Route::get('/admin/users', [AdminController::class, 'users']);
         Route::patch('/admin/users/{id}/role', [AdminController::class, 'updateUserRole'])->whereNumber('id');
+        Route::patch('/admin/users/{id}/status', [AdminController::class, 'updateUserStatus'])->whereNumber('id');
         Route::delete('/admin/users/{id}', [AdminController::class, 'destroyUser'])->whereNumber('id');
         Route::post('/admin/users/{id}/reset-password', [ProfileController::class, 'adminResetPassword'])->whereNumber('id');
 
